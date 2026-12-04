@@ -23,13 +23,15 @@ if ! command -v ffmpeg >/dev/null 2>&1 && [ ! -x /opt/homebrew/bin/ffmpeg ]; the
   echo
 fi
 
-echo "1. Stremio va s'ouvrir et proposer d'installer l'add-on « Smart Sync (test P0) »."
-echo "   Si rien ne s'ouvre, colle cette adresse dans la recherche d'add-ons de Stremio :"
+echo "1. L'adresse de l'add-on est copiée dans ton presse-papiers :"
 echo "   http://127.0.0.1:47810/manifest.json"
+echo "   Dans Stremio : Extensions > barre de recherche > colle (Cmd+V) > Installer."
 echo "2. Lance n'importe quel film (torrent), attends 1 minute."
 echo "3. Ouvre le menu des sous-titres et essaie les pistes « Smart Sync »."
 echo "4. Laisse cette fenêtre ouverte. Le rapport s'écrit dans rapport-p0.txt."
 echo
 
-( sleep 2; open "stremio://127.0.0.1:47810/manifest.json" ) &
+# Le lien stremio:// est converti en https:// par Stremio, ce que ce serveur
+# local ne parle pas : on copie donc l'adresse http:// à coller à la main.
+printf "http://127.0.0.1:47810/manifest.json" | pbcopy
 python3 server.py
