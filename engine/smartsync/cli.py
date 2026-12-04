@@ -153,7 +153,11 @@ def main(argv=None):
     g.add_argument("--media")
     g.add_argument("--stremio", action="store_true", help="épisode en cours dans Stremio")
     b.add_argument("--truth", help="sous-titre parfaitement calé (sinon : piste intégrée)")
+    sub.add_parser("serve", help="lancer l'add-on Stremio Smart Sync")
     args = p.parse_args(argv)
+    if args.cmd == "serve":
+        from .addon import serve
+        return serve()
     return cmd_sync(args) if args.cmd == "sync" else cmd_bench(args)
 
 

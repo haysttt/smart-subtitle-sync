@@ -11,8 +11,17 @@ Documents de conception :
 | Jalon | Contenu | État |
 |---|---|---|
 | P0 | Test de validation dans Stremio (`p0-test/`) | ✅ Validé le 04/12 |
-| P1 | Moteur de synchro (`engine/`) : cas A et B corrigés, cas C reconnu | À tester sur ton Mac |
-| P2 | Branchement du moteur à Stremio | À faire |
+| P1 | Moteur de synchro (`engine/`) : cas A et B corrigés, cas C reconnu | ✅ Validé le 05/12 (From S01E01) |
+| P2 | Add-on Stremio « Smart Sync » | À tester sur ton Mac |
+
+## Utiliser Smart Sync (jalon P2)
+
+1. Clic droit sur `Lancer-Smart-Sync.command` > Ouvrir, et laisse la fenêtre ouverte.
+2. Première fois : Stremio > Extensions > colle `http://127.0.0.1:47810/manifest.json` > Installer.
+3. Lance un épisode, attends quelques secondes, puis choisis la piste « Français — Smart Sync ».
+
+Réglages (langues, etc.) : `~/Library/Application Support/SmartSubtitleSync/settings.json`.
+Journal et historique : même dossier.
 
 ## Lancer le banc d'essai P1
 

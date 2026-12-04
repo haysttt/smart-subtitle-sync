@@ -25,6 +25,10 @@ FPS_RATIOS = {
 }
 
 AGREE = 0.30       # deux passages « d'accord » si leurs décalages diffèrent de moins de 300 ms
+# Biais constant de la méthode, mesuré au banc P1 (faux film : −0,10 s ;
+# From S01E01 : −0,12 s) : le moteur recale les répliques un peu trop tôt.
+BIAS = 0.12
+
 MIN_SHARPNESS = 0.15  # pic assez net pour être cru (le vrai garde-fou : l'accord entre passages)
 
 
@@ -144,7 +148,7 @@ def estimate(windows, events, search=90.0):
                               "sous-titre probablement fait pour une autre version (scènes coupées "
                               "ou ajoutées). Correction par morceaux prévue au prochain jalon.")
 
-    offset = _refine(group)
+    offset = _refine(group) + BIAS
     sharp = np.mean([m["sharpness"] for m in group])
     confidence = round(float(ratio * min(1.0, 0.5 + sharp)), 2)
 
