@@ -1,0 +1,3 @@
+numpy>=1.26
+webrtcvad-wheels>=2.0.14
+pysubs2>=1.7

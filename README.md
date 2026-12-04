@@ -10,9 +10,17 @@ Documents de conception :
 
 | Jalon | Contenu | État |
 |---|---|---|
-| P0 | Test de validation dans Stremio (`p0-test/`) | Prêt à lancer |
-| P1 | Moteur de synchro sur fichiers de test | À faire |
+| P0 | Test de validation dans Stremio (`p0-test/`) | ✅ Validé le 04/12 |
+| P1 | Moteur de synchro (`engine/`) : cas A et B corrigés, cas C reconnu | À tester sur ton Mac |
 | P2 | Branchement du moteur à Stremio | À faire |
+
+## Lancer le banc d'essai P1
+
+1. Dans Stremio, lance un épisode qui a des sous-titres intégrés (idéalement un épisode déjà regardé, il est en cache).
+2. Clic droit sur `Lancer-banc-P1.command` > Ouvrir.
+3. Envoie le fichier `rapport-p1.txt` qui apparaît dans ce dossier.
+
+Le banc prend la piste de sous-titres intégrée comme vérité, fabrique les défauts A, B, A+B et C, et mesure l'écart après correction.
 
 ## Lancer le test P0
 
