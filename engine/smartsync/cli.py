@@ -154,7 +154,11 @@ def main(argv=None):
     g.add_argument("--stremio", action="store_true", help="épisode en cours dans Stremio")
     b.add_argument("--truth", help="sous-titre parfaitement calé (sinon : piste intégrée)")
     sub.add_parser("serve", help="lancer l'add-on Stremio Smart Sync")
+    sub.add_parser("watch", help="lancer l'add-on quand Stremio s'ouvre, l'arrêter quand il se ferme")
     args = p.parse_args(argv)
+    if args.cmd == "watch":
+        from .watcher import watch
+        return watch()
     if args.cmd == "serve":
         from .addon import serve
         return serve()

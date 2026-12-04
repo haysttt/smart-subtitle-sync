@@ -14,7 +14,13 @@ Documents de conception :
 | P1 | Moteur de synchro (`engine/`) : cas A et B corrigés, cas C reconnu | ✅ Validé le 05/12 (From S01E01) |
 | P2 | Add-on Stremio « Smart Sync » | À tester sur ton Mac |
 
-## Utiliser Smart Sync (jalon P2)
+## Installation recommandée : démarrage automatique avec Stremio
+
+Clic droit sur `Installer-demarrage-auto.command` > Ouvrir, une seule fois.
+Smart Sync démarre alors en arrière-plan quand Stremio s'ouvre et s'arrête quand il se ferme.
+Pour l'enlever : `Desinstaller-demarrage-auto.command`. Après une mise à jour du dépôt, relance l'installation.
+
+## Utiliser Smart Sync à la main (jalon P2)
 
 1. Clic droit sur `Lancer-Smart-Sync.command` > Ouvrir, et laisse la fenêtre ouverte.
 2. Première fois : Stremio > Extensions > colle `http://127.0.0.1:47810/manifest.json` > Installer.
