@@ -63,6 +63,14 @@ enum L10n {
         "Link copied.": ["fr": "Lien copié.", "es": "Enlace copiado.", "de": "Link kopiert.", "it": "Link copiato.", "pt": "Link copiado."],
         "Start Smart Sync when my Mac starts": ["fr": "Lancer Smart Sync au démarrage du Mac", "es": "Abrir Smart Sync al encender el Mac", "de": "Smart Sync beim Start des Mac öffnen", "it": "Avvia Smart Sync all'accensione del Mac", "pt": "Abrir o Smart Sync ao ligar o Mac"],
         "It then waits in the background and turns on by itself whenever you open Stremio.": ["fr": "Il attend alors en arrière-plan et s'active tout seul dès que tu ouvres Stremio.", "es": "Espera en segundo plano y se activa solo cada vez que abres Stremio.", "de": "Es wartet dann im Hintergrund und schaltet sich ein, sobald du Stremio öffnest.", "it": "Resta in attesa in background e si attiva da solo quando apri Stremio.", "pt": "Fica à espera em segundo plano e ativa-se sozinho sempre que abres o Stremio."],
+        "New version available": ["fr": "Nouvelle version disponible", "es": "Nueva versión disponible", "de": "Neue Version verfügbar", "it": "Nuova versione disponibile", "pt": "Nova versão disponível"],
+        "Update": ["fr": "Mettre à jour", "es": "Actualizar", "de": "Aktualisieren", "it": "Aggiorna", "pt": "Atualizar"],
+        "Downloading the update…": ["fr": "Téléchargement de la mise à jour…", "es": "Descargando la actualización…", "de": "Update wird geladen…", "it": "Download dell'aggiornamento…", "pt": "A transferir a atualização…"],
+        "Installing, Smart Sync will reopen…": ["fr": "Installation, Smart Sync va se rouvrir…", "es": "Instalando, Smart Sync se volverá a abrir…", "de": "Wird installiert, Smart Sync startet neu…", "it": "Installazione, Smart Sync si riaprirà…", "pt": "A instalar, o Smart Sync vai reabrir…"],
+        "Check for updates": ["fr": "Mises à jour", "es": "Buscar actualizaciones", "de": "Nach Updates suchen", "it": "Cerca aggiornamenti", "pt": "Procurar atualizações"],
+        "Checking…": ["fr": "Vérification…", "es": "Comprobando…", "de": "Wird geprüft…", "it": "Verifica…", "pt": "A verificar…"],
+        "Up to date": ["fr": "À jour", "es": "Actualizado", "de": "Aktuell", "it": "Aggiornato", "pt": "Atualizado"],
+        "Update check failed": ["fr": "Vérification impossible", "es": "No se pudo comprobar", "de": "Prüfung fehlgeschlagen", "it": "Verifica non riuscita", "pt": "Não foi possível verificar"],
         "Done": ["fr": "OK", "es": "Listo", "de": "Fertig", "it": "Fatto", "pt": "Concluído"],
     ]
 }

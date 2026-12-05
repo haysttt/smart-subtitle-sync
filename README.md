@@ -86,6 +86,8 @@ The add-on link is the same on both systems: `http://127.0.0.1:47810/manifest.js
 - **Re-sync**, the **subtitle language**, the **interface language**, start with the system;
 - the log folder, and on Mac a preview and the history of corrections.
 
+**Updates.** Smart Sync checks for new versions by itself. When one is out, the menu shows **Update**: one click downloads it, installs it and reopens the app. No need to come back here.
+
 ## How it works
 
 1. Smart Sync is a small **Stremio add-on that runs on your computer**.
@@ -126,6 +128,7 @@ Smart Sync only talks to Stremio's streaming server on your own computer and to 
 - [x] Constant offset and frame-rate drift
 - [x] Windows and macOS apps that start with Stremio
 - [x] Interface in 6 languages
+- [x] One-click updates from the app
 - [ ] Wrong-release subtitles (piecewise alignment)
 - [ ] Direct HTTP / debrid streams
 - [ ] Intel Macs, signed installers

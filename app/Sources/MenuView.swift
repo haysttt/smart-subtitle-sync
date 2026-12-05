@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MenuView: View {
     @EnvironmentObject var c: EngineController
+    @EnvironmentObject var updater: Updater
     @State private var showHistory = false
     @State private var showPreview = false
     @State private var showInstallHelp = false
@@ -13,6 +14,7 @@ struct MenuView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
+            updateBanner
             if !c.engineRunning {
                 sleepingCard
             } else if let job = c.status?.current {
@@ -50,6 +52,45 @@ struct MenuView: View {
         if !c.engineRunning { return c.stremioRunning ? L("Starting…") : L("Idle · Stremio closed") }
         if c.status?.streaming_server == false { return L("Active · Stremio's server unreachable") }
         return L("Active · Stremio open")
+    }
+
+    // MARK: Update
+
+    @ViewBuilder
+    private var updateBanner: some View {
+        switch updater.state {
+        case .available(let version):
+            Card {
+                HStack {
+                    Label(L("New version available") + " · v" + version, systemImage: "arrow.down.circle.fill")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Color.accentColor)
+                    Spacer()
+                    Button(L("Update")) { Task { await updater.install() } }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                }
+            }
+        case .downloading, .installing:
+            Card {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(updater.state == .downloading ? L("Downloading the update…") : L("Installing, Smart Sync will reopen…"))
+                        .font(.callout)
+                }
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    private var updateStatus: String {
+        switch updater.state {
+        case .checking: return L("Checking…")
+        case .upToDate: return L("Up to date")
+        case .failed: return L("Update check failed")
+        default: return ""
+        }
     }
 
     // MARK: States
@@ -240,6 +281,9 @@ struct MenuView: View {
             Button(L("Add-on address")) { c.copyAddonURL() }
                 .help(EngineController.manifestURL)
             Button(L("Log")) { c.openLogFolder() }
+            Button(updateStatus.isEmpty ? L("Check for updates") : updateStatus) {
+                Task { await updater.check() }
+            }
             Spacer()
             Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                 .foregroundStyle(.tertiary)

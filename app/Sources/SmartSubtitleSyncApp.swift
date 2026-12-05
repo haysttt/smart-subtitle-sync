@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let controller = EngineController()
+    let updater = Updater()
     private var welcome: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -54,6 +55,7 @@ struct SmartSubtitleSyncApp: App {
         MenuBarExtra {
             MenuView()
                 .environmentObject(delegate.controller)
+                .environmentObject(delegate.updater)
         } label: {
             MenuBarIcon(controller: delegate.controller)
         }

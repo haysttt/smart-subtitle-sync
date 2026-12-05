@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 
 # Bundled resources (in the built exe: _internal/), FFmpeg in bin/.
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -23,6 +24,7 @@ from PIL import Image  # noqa: E402
 from smartsync import __version__, addon, i18n  # noqa: E402
 
 APP_NAME = "Smart Subtitle Sync"
+REPO = "haysttt/smart-subtitle-sync"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 SUBTITLE_LANGUAGES = [
     ("eng", "English"), ("fra", "Français"), ("spa", "Español"), ("por", "Português"),
@@ -78,17 +80,38 @@ TEXT = {
                  "pt": "Volta a escolher a faixa Smart Sync no Stremio para aplicar."},
     "logs": {"en": "Open the log folder", "fr": "Ouvrir le dossier du journal", "es": "Abrir la carpeta del registro",
              "de": "Protokollordner öffnen", "it": "Apri la cartella del registro", "pt": "Abrir a pasta do registo"},
+    "update": {"en": "Update to v{v}", "fr": "Mettre à jour vers la v{v}", "es": "Actualizar a la v{v}",
+               "de": "Auf v{v} aktualisieren", "it": "Aggiorna alla v{v}", "pt": "Atualizar para a v{v}"},
+    "updating": {"en": "Downloading the update…", "fr": "Téléchargement de la mise à jour…",
+                 "es": "Descargando la actualización…", "de": "Update wird geladen…",
+                 "it": "Download dell'aggiornamento…", "pt": "A transferir a atualização…"},
+    "check": {"en": "Check for updates", "fr": "Rechercher des mises à jour", "es": "Buscar actualizaciones",
+              "de": "Nach Updates suchen", "it": "Cerca aggiornamenti", "pt": "Procurar atualizações"},
+    "uptodate": {"en": "Smart Sync is up to date.", "fr": "Smart Sync est à jour.", "es": "Smart Sync está actualizado.",
+                 "de": "Smart Sync ist aktuell.", "it": "Smart Sync è aggiornato.", "pt": "O Smart Sync está atualizado."},
+    "update_failed": {"en": "The update failed. Download it from GitHub.",
+                      "fr": "La mise à jour a échoué. Télécharge-la sur GitHub.",
+                      "es": "La actualización falló. Descárgala desde GitHub.",
+                      "de": "Das Update ist fehlgeschlagen. Lade es von GitHub herunter.",
+                      "it": "L'aggiornamento non è riuscito. Scaricalo da GitHub.",
+                      "pt": "A atualização falhou. Transfere-a do GitHub."},
     "quit": {"en": "Quit", "fr": "Quitter", "es": "Salir", "de": "Beenden", "it": "Esci", "pt": "Sair"},
 }
 
 
-def tr(key):
-    return TEXT[key].get(i18n.language(), TEXT[key]["en"])
+def tr(key, **values):
+    return TEXT[key].get(i18n.language(), TEXT[key]["en"]).format(**values)
+
+
+def version_tuple(v):
+    return tuple(int(x) if x.isdigit() else 0 for x in v.lstrip("v").split("."))
 
 
 class Tray:
     def __init__(self):
         self.server = None
+        self.update = None        # (version, Setup.exe URL) when a newer release exists
+        self.updating = False
         cfg = addon.settings()
         self.always_on = bool(cfg.get("always_on", False))
         icon_path = os.path.join(BASE, "icon-1024.png")
@@ -255,13 +278,78 @@ class Tray:
             M(tr("autostart"), self.toggle_autostart, checked=self.autostart_enabled),
             M(tr("always"), self.toggle_always_on, checked=lambda _i: self.always_on),
             S,
+            M(self.update_text, self.update_action, enabled=lambda _i: not self.updating),
             M(tr("copy"), self.copy_url),
             M(tr("logs"), self.open_logs),
             M(tr("quit"), self.quit),
         )
 
+    # ------------------------------------------------------------ updates
+
+    def check_update(self, notify=False):
+        import json
+        try:
+            req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
+                                               headers={"Accept": "application/vnd.github+json",
+                                                        "User-Agent": f"SmartSubtitleSync/{__version__}"})
+            with urllib.request.urlopen(req, timeout=15, context=addon.SSL_CONTEXT) as r:
+                rel = json.load(r)
+            latest = rel["tag_name"].lstrip("v")
+            setup = next((a["browser_download_url"] for a in rel.get("assets", [])
+                          if a["name"].endswith("-Windows-Setup.exe")), None)
+            if setup and version_tuple(latest) > version_tuple(__version__):
+                self.update = (latest, setup)
+                self.icon.notify(tr("update", v=latest), APP_NAME)
+            elif notify:
+                self.icon.notify(tr("uptodate"), APP_NAME)
+        except Exception as e:
+            addon.log(f"Update check failed: {e}")
+        self.icon.update_menu()
+
+    def update_loop(self):
+        time.sleep(10)
+        while True:
+            self.check_update()
+            time.sleep(6 * 3600)
+
+    def install_update(self, _icon, _item):
+        if not self.update or self.updating:
+            return
+        self.updating = True
+        self.icon.update_menu()
+        threading.Thread(target=self._install_update, daemon=True).start()
+
+    def _install_update(self):
+        import tempfile
+        version, url = self.update
+        try:
+            path = os.path.join(tempfile.gettempdir(), f"Smart-Subtitle-Sync-{version}-Setup.exe")
+            with open(path, "wb") as f:
+                f.write(addon.http_get(url, timeout=300))
+            # Silent install: the installer closes this app, replaces it and starts it again.
+            subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"],
+                             creationflags=0x00000008 | 0x00000200)  # DETACHED_PROCESS | NEW_PROCESS_GROUP
+            self.quit(None, None)
+        except Exception as e:
+            addon.log(f"Update failed: {e}")
+            self.updating = False
+            self.icon.notify(tr("update_failed"), APP_NAME)
+            self.icon.update_menu()
+
+    def update_text(self, _item=None):
+        if self.updating:
+            return tr("updating")
+        return tr("update", v=self.update[0]) if self.update else tr("check")
+
+    def update_action(self, icon, item):
+        if self.update:
+            self.install_update(icon, item)
+        else:
+            threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
+
     def run(self):
         threading.Thread(target=self.loop, daemon=True).start()
+        threading.Thread(target=self.update_loop, daemon=True).start()
         self.icon.run()
 
 
