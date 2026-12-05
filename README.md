@@ -5,7 +5,7 @@
 <h1 align="center">Smart Subtitle Sync</h1>
 
 <p align="center">
-  <b>Subtitles that are actually in sync, automatically, in Stremio on macOS.</b><br>
+  <b>Subtitles that are actually in sync, automatically, in Stremio on macOS and Windows.</b><br>
   No more fiddling with the delay slider for 10 minutes.
 </p>
 
@@ -50,11 +50,11 @@ Reading the audio took 0.5 s and the analysis 0.3 s. (The 0.12 s residual bias i
 
 ## Requirements
 
-- macOS 13 Ventura or later, **Apple Silicon** (M1 or newer)
+- **macOS** 13 Ventura or later on **Apple Silicon** (M1 or newer), or **Windows** 10 / 11 (64-bit)
 - **Stremio desktop** (the version with the built-in streaming server)
 - Streams played through Stremio's streaming server (e.g. torrent streams). Direct HTTP / debrid links can't be analysed yet.
 
-## Install
+## Install on macOS
 
 1. **Download** the latest `Smart-Subtitle-Sync-…-macOS-AppleSilicon.zip` from the [Releases](../../releases) page and unzip it.
 2. **Drag** *Smart Subtitle Sync* into your **Applications** folder.
@@ -70,6 +70,16 @@ Reading the audio took 0.5 s and the analysis 0.3 s. (The 0.12 s residual bias i
 6. Optional but recommended: in the menu, turn on **Launch at login**.
 
 That's it. From now on, Smart Sync starts by itself when Stremio opens and stops when you quit it.
+
+## Install on Windows
+
+1. **Download** `Smart-Subtitle-Sync-…-Windows.zip` from the [Releases](../../releases) page and unzip it somewhere permanent (e.g. `Documents\Smart Subtitle Sync`).
+2. Double-click **`SmartSubtitleSync.exe`**. The app isn't signed, so Windows SmartScreen may warn you: click **More info › Run anyway**. Some antivirus tools also flag apps packaged with PyInstaller by mistake.
+3. The icon appears in the **notification area** (bottom right, maybe under the `^` arrow). Right-click it › **Copy the add-on address**.
+4. In **Stremio › Add-ons**, paste the address with Ctrl+V and click **Install**.
+5. Right-click the icon › **Start with Windows**, so you never have to think about it again.
+
+The Windows version has the same engine. Its menu (right-click the icon) shows the current episode and result, fine-tune ±100 ms, re-sync, language and the log folder.
 
 ## Use
 
@@ -92,7 +102,7 @@ The interface is in French for now; English is on the roadmap.
 
 ## Privacy
 
-Smart Sync only talks to Stremio's local streaming server on your Mac and to the public OpenSubtitles add-on (to download subtitles). Audio slices are analysed in memory and discarded. Corrected subtitles and a small history are kept in `~/Library/Application Support/SmartSubtitleSync/`.
+Smart Sync only talks to Stremio's local streaming server on your Mac and to the public OpenSubtitles add-on (to download subtitles). Audio slices are analysed in memory and discarded. Corrected subtitles and a small history are kept in `~/Library/Application Support/SmartSubtitleSync/` (Mac) or `%APPDATA%\SmartSubtitleSync` (Windows).
 
 ## Roadmap
 
@@ -100,6 +110,7 @@ Smart Sync only talks to Stremio's local streaming server on your Mac and to the
 - [x] Menu-bar app that launches with Stremio
 - [ ] Wrong-release subtitles (piecewise alignment)
 - [ ] Direct HTTP / debrid streams
+- [x] Windows version
 - [ ] English interface, Intel Macs, Apple notarisation
 
 ## Build from source
@@ -111,7 +122,9 @@ cd smart-subtitle-sync
 scripts/build-app.sh            # → build/Smart Subtitle Sync.app and dist/*.zip
 ```
 
-The script compiles the SwiftUI app and downloads a standalone Python and static FFmpeg builds into the bundle. The sync engine lives in [`engine/`](engine) (Python) and can be tested on its own:
+The Windows build runs on GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) with PyInstaller; its source is [`windows/smartsync_tray.py`](windows/smartsync_tray.py).
+
+The Mac script compiles the SwiftUI app and downloads a standalone Python and static FFmpeg builds into the bundle. The sync engine lives in [`engine/`](engine) (Python) and can be tested on its own:
 
 ```bash
 cd engine && python3 -m smartsync bench --stremio    # with an episode playing in Stremio

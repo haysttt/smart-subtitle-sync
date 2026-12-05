@@ -50,6 +50,14 @@ jobs:
           --hidden-import smartsync.pipeline --hidden-import pystray._win32
           windows/smartsync_tray.py
 
+      - name: Auto-test de l'exe
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/SmartSubtitleSync/SmartSubtitleSync.exe -ArgumentList "--selftest" -Wait -PassThru
+          Get-Content dist/SmartSubtitleSync/selftest.txt
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path dist/SmartSubtitleSync/selftest.txt -Pattern "^OK")) { exit 1 }
+          Remove-Item dist/SmartSubtitleSync/selftest.txt
+
       - name: Archive
         id: zip
         shell: pwsh

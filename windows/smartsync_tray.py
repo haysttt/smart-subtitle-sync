@@ -197,5 +197,24 @@ class Tray:
         self.icon.run()
 
 
+def selftest():
+    """Vérifie que l'exe compilé contient tout : FFmpeg, moteur, add-on qui répond."""
+    import json
+    import urllib.request
+    from smartsync import align, media, speech, subtitles  # noqa: F401
+    out = [f"ffmpeg : {media.tool('ffmpeg')}", f"ffprobe : {media.tool('ffprobe')}"]
+    server = addon.make_server()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with urllib.request.urlopen(f"http://127.0.0.1:{addon.PORT}/manifest.json", timeout=5) as r:
+        out.append("manifeste : " + json.load(r)["name"])
+    server.shutdown()
+    Image.open(os.path.join(BASE, "icon-1024.png"))
+    with open(os.path.join(os.path.dirname(sys.executable), "selftest.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\nOK\n")
+
+
 if __name__ == "__main__":
-    Tray().run()
+    if "--selftest" in sys.argv:
+        selftest()
+    else:
+        Tray().run()

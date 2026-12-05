@@ -5,7 +5,7 @@
 <h1 align="center">Smart Subtitle Sync</h1>
 
 <p align="center">
-  <b>Des sous-titres vraiment synchronisés, automatiquement, dans Stremio sur Mac.</b><br>
+  <b>Des sous-titres vraiment synchronisés, automatiquement, dans Stremio sur Mac et Windows.</b><br>
   Fini les 10 minutes à jouer avec le réglage de délai.
 </p>
 
@@ -26,7 +26,10 @@ Tu lances un épisode dans Stremio. Smart Subtitle Sync écoute quelques courts 
 
 Tout tourne **sur ton Mac**. Pas de compte, pas de clé, rien n'est envoyé.
 
-## Installation
+## Installation sur Mac
+
+Il faut macOS 13 ou plus récent sur une puce Apple (M1 ou plus récente), et Stremio pour ordinateur.
+
 
 1. **Télécharge** le fichier `Smart-Subtitle-Sync-…-macOS-AppleSilicon.zip` dans la page [Releases](../../releases), puis décompresse-le.
 2. **Glisse** *Smart Subtitle Sync* dans ton dossier **Applications**.
@@ -42,6 +45,18 @@ Tout tourne **sur ton Mac**. Pas de compte, pas de clé, rien n'est envoyé.
 6. Conseillé : dans le menu, active **Ouvrir à la connexion**.
 
 C'est tout. Smart Sync démarre maintenant tout seul quand Stremio s'ouvre, et s'arrête quand tu le quittes.
+
+## Installation sur Windows
+
+Il faut Windows 10 ou 11 (64 bits) et Stremio pour ordinateur.
+
+1. **Télécharge** `Smart-Subtitle-Sync-…-Windows.zip` dans la page [Releases](../../releases) et décompresse-le dans un dossier où il restera (par exemple `Documents\Smart Subtitle Sync`).
+2. Double-clique sur **`SmartSubtitleSync.exe`**. L'app n'est pas signée : si Windows SmartScreen te prévient, clique sur **Informations complémentaires › Exécuter quand même**. Certains antivirus signalent aussi par erreur les apps empaquetées avec PyInstaller.
+3. L'icône apparaît dans la **zone de notification**, en bas à droite (parfois cachée sous la flèche `^`). Clic droit dessus › **Copier l'adresse de l'add-on**.
+4. Dans **Stremio › Extensions**, colle l'adresse avec Ctrl+V et clique sur **Installer**.
+5. Clic droit sur l'icône › **Démarrer avec Windows**, pour ne plus y penser.
+
+La version Windows utilise le même moteur. Son menu (clic droit sur l'icône) affiche l'épisode en cours et le résultat, le réglage fin ±100 ms, la relance, la langue et le dossier du journal.
 
 ## Utilisation
 
