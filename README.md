@@ -48,9 +48,9 @@ Both need the **Stremio desktop app** (the version with the built-in streaming s
 
 1. Run **`Smart-Subtitle-Sync-…-Windows-Setup.exe`**.
 2. The installer isn't signed, so Windows SmartScreen may show a warning: click **More info › Run anyway**. (Some antivirus tools also flag apps packaged with PyInstaller by mistake.)
-3. Click through the installer and keep **Start with Windows** ticked. No admin rights needed.
-4. The Smart Sync icon appears in the **notification area**, bottom right (it may be hidden under the `^` arrow). Right-click it › **Copy the add-on address**.
-5. In **Stremio › Add-ons**, paste the address in the search bar (Ctrl+V) and click **Install**.
+3. Click through the installer and keep **Start Smart Sync when Windows starts** ticked: it then waits in the background and turns on by itself whenever you open Stremio. No admin rights needed.
+4. The Smart Sync icon appears in the **notification area**, bottom right (it may be hidden under the `^` arrow). Right-click it › **Copy the add-on link**.
+5. In Stremio, go to **Add-ons › Add add-on**, paste the link (Ctrl+V) and click **Install**.
 
 To uninstall: Windows **Settings › Apps**, like any other app.
 
@@ -64,13 +64,13 @@ To uninstall: Windows **Settings › Apps**, like any other app.
      ```bash
      xattr -dr com.apple.quarantine "/Applications/Smart Subtitle Sync.app"
      ```
-3. The Smart Sync icon appears in the **menu bar**. Click it › **First time? Install the add-on**: the address is copied.
-4. In **Stremio › Add-ons**, paste the address in the search bar (⌘V) and click **Install**.
-5. In the Smart Sync menu, turn on **Launch at login**.
+3. A welcome window opens. Click **Copy the link and open Stremio**. (Smart Sync then lives in the **menu bar**, top right. On Macs with a notch, its icon can hide behind it if the menu bar is full.)
+4. In Stremio, go to **Add-ons › Add add-on**, paste the link (⌘V) and click **Install**.
+5. Turn on **Start Smart Sync when my Mac starts**: it then waits in the background and turns on by itself whenever you open Stremio.
 
 To uninstall: quit it from its menu and move the app to the Trash.
 
-The add-on address is the same on both systems: `http://127.0.0.1:47810/manifest.json`
+The add-on link is the same on both systems: `http://127.0.0.1:47810/manifest.json`
 
 ## Use
 

@@ -78,7 +78,7 @@ struct MenuView: View {
             }
             .buttonStyle(.link)
             if showInstallHelp {
-                Text(L("Address copied. In Stremio: Add-ons › search bar › ⌘V › Install."))
+                Text(L("Link copied.") + " " + L("In Stremio: Add-ons › Add add-on › paste the link (⌘V) › Install."))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -204,10 +204,11 @@ struct MenuView: View {
                 Text(L("System")).tag("")
                 ForEach(L10n.names, id: \.code) { Text($0.name).tag($0.code) }
             }
-            Toggle(L("Launch at login"), isOn: Binding(
+            Toggle(L("Start Smart Sync when my Mac starts"), isOn: Binding(
                 get: { c.launchAtLogin },
                 set: { c.toggleLaunchAtLogin($0) }
             ))
+            .help(L("It then waits in the background and turns on by itself whenever you open Stremio."))
             Toggle(L("Only active while Stremio is open"), isOn: $c.onlyWithStremio)
             DisclosureGroup(L("History"), isExpanded: $showHistory) {
                 if c.history.isEmpty {

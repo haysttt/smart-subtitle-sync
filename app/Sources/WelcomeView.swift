@@ -28,12 +28,12 @@ struct WelcomeView: View {
                     c.openStremio()
                     copied = true
                 } label: {
-                    Label(L("Copy the address and open Stremio"), systemImage: "doc.on.doc")
+                    Label(L("Copy the link and open Stremio"), systemImage: "doc.on.doc")
                 }
                 .buttonStyle(.borderedProminent)
                 .padding(.leading, 28)
                 if copied {
-                    Text(L("In Stremio: Add-ons › search bar › ⌘V › Install."))
+                    Text(L("Link copied.") + " " + L("In Stremio: Add-ons › Add add-on › paste the link (⌘V) › Install."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.leading, 28)
@@ -44,13 +44,20 @@ struct WelcomeView: View {
             .padding(14)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            HStack {
-                Toggle(L("Launch at login"), isOn: Binding(
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(L("Start Smart Sync when my Mac starts"), isOn: Binding(
                     get: { c.launchAtLogin },
                     set: { c.toggleLaunchAtLogin($0) }
                 ))
                 .toggleStyle(.switch)
                 .controlSize(.small)
+                Text(L("It then waits in the background and turns on by itself whenever you open Stremio."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
                 Spacer()
                 Button(L("Done")) { close() }
                     .keyboardShortcut(.defaultAction)
