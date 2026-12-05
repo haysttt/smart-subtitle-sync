@@ -107,6 +107,8 @@ class Job:
         self.languages = languages
         self.done = threading.Event()
         self.results = {}   # langue → {"srt": texte, "label": ..., "result": ...}
+        self.base = {}      # langue → (sous-titre d'origine, sous-titre recalé) pour l'aperçu et le réglage manuel
+        self.manual_ms = {} # langue → décalage manuel ajouté par l'utilisateur
         self.status = "démarrage"
         self.started = time.time()
 
@@ -157,7 +159,9 @@ class Job:
         # Version de secours immédiate : le premier candidat tel quel.
         for lang, lst in texts.items():
             if lst:
-                self.results[lang] = {"srt": subtitles.load(lst[0][1], is_text=True).to_string("srt"),
+                first = subtitles.load(lst[0][1], is_text=True)
+                self.base[lang] = (first, first)
+                self.results[lang] = {"srt": first.to_string("srt"),
                                       "label": "non recalé (analyse en cours)", "result": None}
         log(f"[{self.media_id}] sous-titres prêts en {time.time() - self.started:.1f} s, écoute du film…")
 
@@ -193,6 +197,7 @@ class Job:
                 fixed = subtitles.apply(subs, res.scale, res.offset)
                 label = {"A": f"décalé de {res.offset:+.2f} s", "B": f"cadence {res.ratio_name}, {res.offset:+.2f} s",
                          "déjà calé": "déjà calé"}[res.kind]
+                self.base[lang] = (subs, fixed)
                 self.results[lang] = {"srt": fixed.to_string("srt"), "label": label, "result": res}
                 self._save(lang, sub_id, fixed, res)
                 log(f"[{self.media_id}] ✅ {lang} : candidat {sub_id} retenu, {label}, "
@@ -201,6 +206,44 @@ class Job:
                 log(f"[{self.media_id}] ⚠️ {lang} : aucun candidat recalable (autre version ?) — "
                     "envoi du premier sous-titre tel quel")
         self.status = "terminé"
+
+    def set_manual(self, lang, ms):
+        if lang not in self.base:
+            return False
+        _, fixed = self.base[lang]
+        self.manual_ms[lang] = int(ms)
+        shifted = subtitles.apply(fixed, 1.0, ms / 1000) if ms else fixed
+        self.results[lang]["srt"] = shifted.to_string("srt")
+        log(f"[{self.media_id}] réglage manuel {lang} : {ms:+d} ms")
+        return True
+
+    def restart(self):
+        if not self.done.is_set():
+            return False
+        self.done.clear()
+        self.results, self.base, self.manual_ms = {}, {}, {}
+        self.status, self.started = "démarrage", time.time()
+        threading.Thread(target=self.run, daemon=True).start()
+        return True
+
+    def summary(self):
+        out = {"token": self.token, "media": self.media_id, "title": self.extra.get("filename", self.media_id),
+               "status": self.status, "done": self.done.is_set(),
+               "elapsed": round(time.time() - self.started, 1), "tracks": {}}
+        for lang, entry in self.results.items():
+            res = entry["result"]
+            track = {"label": entry["label"], "manual_ms": self.manual_ms.get(lang, 0),
+                     "kind": res.kind if res else None, "offset": res.offset if res else 0,
+                     "ratio": res.ratio_name if res else None,
+                     "confidence": res.confidence if res else 0, "preview": []}
+            if lang in self.base:
+                orig, fixed = self.base[lang]
+                shift = self.manual_ms.get(lang, 0)
+                pairs = [(o, f) for o, f in zip(orig, fixed) if o.start > 60000 and o.plaintext.strip()][:5]
+                track["preview"] = [{"before": o.start, "after": f.start + shift,
+                                     "text": o.plaintext.replace("\n", " ")[:80]} for o, f in pairs]
+            out["tracks"][lang] = track
+        return out
 
     def _listen(self, out):
         try:
@@ -272,18 +315,63 @@ class Handler(BaseHTTPRequestHandler):
         data = body.encode("utf-8") if isinstance(body, str) else body
         self.send_response(code)
         self.send_header("Content-Type", ctype)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "*")
+        if not self.path.startswith("/api/"):  # l'API reste privée : pas d'accès depuis une page web
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "*")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
     def do_OPTIONS(self):
+        if self.path.startswith("/api/"):
+            return self.send(403, b"", "text/plain")  # l'API n'est pas ouverte aux pages web
         self.send(204, b"", "text/plain")
+
+    def do_POST(self):
+        path = urllib.parse.urlparse(self.path).path
+        if self.headers.get("X-SmartSync") != "1":
+            return self.send(403, "interdit", "text/plain")
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
+        except ValueError:
+            return self.send(400, "JSON invalide", "text/plain")
+        job = jobs_by_token.get(body.get("token", ""))
+        if path == "/api/offset" and job:
+            ok = job.set_manual(body.get("lang", "fra"), int(body.get("ms", 0)))
+            return self.send(200 if ok else 404, json.dumps({"ok": ok}), "application/json")
+        if path == "/api/resync" and job:
+            return self.send(200, json.dumps({"ok": job.restart()}), "application/json")
+        if path == "/api/settings":
+            cfg = settings()
+            if isinstance(body.get("languages"), list) and body["languages"]:
+                cfg["languages"] = [str(x) for x in body["languages"]][:4]
+            with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, indent=2)
+            return self.send(200, json.dumps(cfg), "application/json")
+        self.send(404, json.dumps({"ok": False}), "application/json")
+
+    def api_status(self):
+        current = max(jobs.values(), key=lambda j: j.started, default=None)
+        try:
+            urllib.request.urlopen(f"{pipeline.STREMIO_SERVER}/settings", timeout=1).close()
+            streaming = True
+        except Exception:
+            streaming = False
+        data = {"version": __version__, "streaming_server": streaming,
+                "languages": settings()["languages"], "current": current.summary() if current else None}
+        return self.send(200, json.dumps(data, ensure_ascii=False), "application/json")
+
+    def api_history(self):
+        try:
+            with open(os.path.join(DATA_DIR, "historique.jsonl"), encoding="utf-8") as f:
+                lines = [json.loads(l) for l in f if l.strip()][-30:]
+        except FileNotFoundError:
+            lines = []
+        return self.send(200, json.dumps(lines[::-1], ensure_ascii=False), "application/json")
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
-        if path not in ("/", "/statut"):
+        if path not in ("/", "/statut") and not path.startswith("/api/"):
             log(f"← {path[:120]} (client : {self.headers.get('User-Agent', '?')[:40]})")
         try:
             if path == "/manifest.json":
@@ -294,6 +382,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.subtitle_file(path)
             if path in ("/", "/statut"):
                 return self.status_page()
+            if path == "/api/status":
+                return self.api_status()
+            if path == "/api/history":
+                return self.api_history()
             self.send(404, "introuvable", "text/plain")
         except (BrokenPipeError, ConnectionResetError):
             pass

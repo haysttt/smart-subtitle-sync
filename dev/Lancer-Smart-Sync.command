@@ -1,7 +1,7 @@
 #!/bin/bash
 # Smart Subtitle Sync — lance l'add-on Smart Sync pour Stremio.
 # Laisse cette fenêtre ouverte pendant que tu regardes.
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 clear
 echo "=== Smart Sync — sous-titres recalés automatiquement ==="
 echo

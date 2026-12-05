@@ -1,7 +1,7 @@
 #!/bin/bash
 # Smart Subtitle Sync — banc d'essai P1. Double-clique (ou clic droit > Ouvrir).
 # Prérequis : un épisode en cours de lecture dans Stremio.
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 clear
 echo "=== Smart Subtitle Sync — banc d'essai P1 ==="
 echo

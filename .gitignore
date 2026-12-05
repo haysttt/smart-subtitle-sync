@@ -2,3 +2,5 @@
 __pycache__/
 rapport-*.txt
 *.pyc
+build/
+dist/

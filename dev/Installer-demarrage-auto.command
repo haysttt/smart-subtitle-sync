@@ -1,7 +1,7 @@
 #!/bin/bash
 # Smart Subtitle Sync — installe le démarrage automatique avec Stremio.
 # À lancer une seule fois (et à relancer après chaque mise à jour du dossier).
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 clear
 echo "=== Smart Sync — démarrage automatique avec Stremio ==="
 echo
