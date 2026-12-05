@@ -56,10 +56,10 @@ Reading the audio took 0.5 s and the analysis 0.3 s. (The 0.12 s residual bias i
 
 ## Install on macOS
 
-1. **Download** the latest `Smart-Subtitle-Sync-…-macOS-AppleSilicon.zip` from the [Releases](../../releases) page and unzip it.
-2. **Drag** *Smart Subtitle Sync* into your **Applications** folder.
-3. **First launch.** The app is free and open source but not notarised by Apple (that costs $99/year), so macOS will warn you the first time:
-   - Right-click the app › **Open** › **Open**,
+1. **Download** `Smart-Subtitle-Sync-…-macOS.dmg` from the [Releases](../../releases) page and open it.
+2. **Drag** *Smart Subtitle Sync* onto the **Applications** folder in the window that opens.
+3. **First launch.** The app is free and open source but not notarised by Apple, so macOS warns you the first time:
+   - Right-click the app in Applications › **Open** › **Open**,
    - or, if macOS refuses: **System Settings › Privacy & Security** › scroll down › **Open Anyway**.
    - If it still complains, run this once in Terminal:
      ```bash
@@ -73,13 +73,13 @@ That's it. From now on, Smart Sync starts by itself when Stremio opens and stops
 
 ## Install on Windows
 
-1. **Download** `Smart-Subtitle-Sync-…-Windows.zip` from the [Releases](../../releases) page and unzip it somewhere permanent (e.g. `Documents\Smart Subtitle Sync`).
-2. Double-click **`SmartSubtitleSync.exe`**. The app isn't signed, so Windows SmartScreen may warn you: click **More info › Run anyway**. Some antivirus tools also flag apps packaged with PyInstaller by mistake.
-3. The icon appears in the **notification area** (bottom right, maybe under the `^` arrow). Right-click it › **Copy the add-on address**.
-4. In **Stremio › Add-ons**, paste the address with Ctrl+V and click **Install**.
-5. Right-click the icon › **Start with Windows**, so you never have to think about it again.
+1. **Download** `Smart-Subtitle-Sync-…-Windows-Setup.exe` from the [Releases](../../releases) page and run it.
+2. The installer isn't signed, so Windows SmartScreen may warn you: click **More info › Run anyway**. (Some antivirus tools also flag apps packaged with PyInstaller by mistake.)
+3. Click through the installer. Keep **"Start with Windows"** ticked. No admin rights needed.
+4. The icon appears in the **notification area** (bottom right, maybe under the `^` arrow). Right-click it › **Copier l'adresse de l'add-on** (copy the add-on address).
+5. In **Stremio › Add-ons**, paste the address with Ctrl+V and click **Install**.
 
-The Windows version has the same engine. Its menu (right-click the icon) shows the current episode and result, fine-tune ±100 ms, re-sync, language and the log folder.
+Its menu (right-click the icon) shows the current episode and result, fine-tune ±100 ms, re-sync, language and the log folder. Uninstall it like any app from Windows Settings.
 
 ## Use
 
@@ -119,10 +119,10 @@ Smart Sync only talks to Stremio's local streaming server on your Mac and to the
 xcode-select --install          # Apple command-line tools, once
 git clone https://github.com/haysttt/smart-subtitle-sync
 cd smart-subtitle-sync
-scripts/build-app.sh            # → build/Smart Subtitle Sync.app and dist/*.zip
+scripts/build-app.sh            # → build/Smart Subtitle Sync.app and dist/*.dmg
 ```
 
-The Windows build runs on GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) with PyInstaller; its source is [`windows/smartsync_tray.py`](windows/smartsync_tray.py).
+The Windows build runs on GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) with PyInstaller and Inno Setup; its source is [`windows/smartsync_tray.py`](windows/smartsync_tray.py).
 
 The Mac script compiles the SwiftUI app and downloads a standalone Python and static FFmpeg builds into the bundle. The sync engine lives in [`engine/`](engine) (Python) and can be tested on its own:
 

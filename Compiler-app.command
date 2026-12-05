@@ -8,8 +8,8 @@ if ! xcrun --find swiftc >/dev/null 2>&1; then
 fi
 if scripts/build-app.sh; then
   echo
-  echo "Ouverture du dossier : glisse « Smart Subtitle Sync » dans Applications."
-  open build
+  echo "Ouverture de l'image disque : glisse « Smart Subtitle Sync » dans Applications."
+  open dist/*.dmg
 else
   echo; echo "❌ La compilation a échoué. Envoie une capture de cette fenêtre."
 fi

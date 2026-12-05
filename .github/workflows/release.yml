@@ -2,8 +2,8 @@
 # (La version Mac est compilée sur le Mac de haysttt puis envoyée dans la Release.)
 #
 # Se lance :
-#   - tout seul quand une Release est publiée (par Publier-mac.command) → ajoute le .zip Windows ;
-#   - à la main : onglet Actions › Windows › Run workflow → le .zip est dans « Artifacts ».
+#   - tout seul quand une Release est publiée (par Publier-mac.command) → ajoute l'installateur Windows ;
+#   - à la main : onglet Actions › Windows › Run workflow → l'installateur est dans « Artifacts ».
 name: Windows
 
 on:
@@ -58,24 +58,27 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path dist/SmartSubtitleSync/selftest.txt -Pattern "^OK")) { exit 1 }
           Remove-Item dist/SmartSubtitleSync/selftest.txt
 
-      - name: Archive
-        id: zip
+      - name: Installateur (Inno Setup)
+        id: setup
         shell: pwsh
         run: |
           $v = (Get-Content VERSION).Trim()
-          $name = "Smart-Subtitle-Sync-$v-Windows.zip"
-          Compress-Archive -Path dist/SmartSubtitleSync -DestinationPath $name
-          "name=$name" >> $env:GITHUB_OUTPUT
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $env:APP_VERSION = $v
+          & $iscc windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "name=dist/Smart-Subtitle-Sync-$v-Windows-Setup.exe" >> $env:GITHUB_OUTPUT
 
-      - name: Garder l'archive (lancement manuel)
+      - name: Garder l'installateur (lancement manuel)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: Smart-Subtitle-Sync-Windows
-          path: ${{ steps.zip.outputs.name }}
+          name: Smart-Subtitle-Sync-Windows-Setup
+          path: ${{ steps.setup.outputs.name }}
 
       - name: Ajouter à la Release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" "${{ steps.zip.outputs.name }}" --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" "${{ steps.setup.outputs.name }}" --clobber

@@ -6,7 +6,7 @@ clear
 REPO="haysttt/smart-subtitle-sync"
 VERSION=$(cat VERSION)
 TAG="v$VERSION"
-ZIP="dist/Smart-Subtitle-Sync-$VERSION-macOS-AppleSilicon.zip"
+ZIP="dist/Smart-Subtitle-Sync-$VERSION-macOS.dmg"
 
 pause() { echo; read -n 1 -s -r -p "Appuie sur une touche pour fermer."; }
 
@@ -29,7 +29,8 @@ else
   echo "▸ Création de la Release $TAG"
   "$GH" release create "$TAG" "$ZIP" --repo "$REPO" --target main \
     --title "Smart Subtitle Sync $VERSION" \
-    --notes "Téléchargements : **macOS** (Apple Silicon) et **Windows** (le .zip Windows arrive quelques minutes après, compilé par GitHub).
+    --notes "**Mac** (Apple Silicon) : ouvre le .dmg et glisse l'app dans Applications.
+**Windows** : lance le Setup.exe (il arrive quelques minutes après, compilé par GitHub).
 
 Installation : voir le [README](https://github.com/$REPO#install) / [en français](https://github.com/$REPO/blob/main/README.fr.md)." \
     || { pause; exit 1; }

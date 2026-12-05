@@ -54,9 +54,46 @@ find "$RES" -type f \( -perm -u+x -o -name "*.so" -o -name "*.dylib" \) -print0 
   | xargs -0 codesign --force --sign - 2>/dev/null || true
 codesign --force --sign - "$APP"
 
-echo "▸ Archive"
-ZIP="dist/Smart-Subtitle-Sync-$VERSION-macOS-AppleSilicon.zip"
-rm -f "$ZIP"
-ditto -c -k --keepParent "$APP" "$ZIP"
+echo "▸ Image disque (.dmg) avec la fenêtre « glisse dans Applications »"
+VOL="$NAME"
+DMG="dist/Smart-Subtitle-Sync-$VERSION-macOS.dmg"
+STAGE="$BUILD/dmg"
+RW="$BUILD/rw.dmg"
+rm -rf "$STAGE" "$RW" "$DMG"
+mkdir -p "$STAGE/.background"
+cp -R "$APP" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+tiffutil -cathidpicheck app/DMG/background.png app/DMG/background@2x.png -out "$STAGE/.background/background.tiff" >/dev/null
+hdiutil detach "/Volumes/$VOL" -force >/dev/null 2>&1 || true
+hdiutil create -quiet -volname "$VOL" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW"
+MNT=$(hdiutil attach -readwrite -noverify -noautoopen "$RW" | grep -o '/Volumes/.*' | head -1)
+# Mise en page de la fenêtre par le Finder (macOS peut demander l'autorisation une fois).
+osascript <<OSA || echo "  (mise en page ignorée : autorise le Terminal à contrôler le Finder pour l'avoir)"
+tell application "Finder"
+  tell disk "$VOL"
+    open
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    set the bounds of container window to {200, 120, 840, 548}
+    set opts to the icon view options of container window
+    set arrangement of opts to not arranged
+    set icon size of opts to 128
+    set text size of opts to 12
+    set background picture of opts to file ".background:background.tiff"
+    set position of item "$NAME.app" of container window to {170, 185}
+    set position of item "Applications" of container window to {470, 185}
+    close
+    open
+    update without registering applications
+    delay 1
+    close
+  end tell
+end tell
+OSA
+sync
+hdiutil detach "$MNT" -quiet || hdiutil detach "$MNT" -force -quiet
+hdiutil convert "$RW" -quiet -format UDZO -imagekey zlib-level=9 -o "$DMG"
+rm -f "$RW"
 echo "✅ $APP"
-echo "✅ $ZIP ($(du -h "$ZIP" | cut -f1))"
+echo "✅ $DMG ($(du -h "$DMG" | cut -f1))"

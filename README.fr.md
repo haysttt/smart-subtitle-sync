@@ -30,11 +30,10 @@ Tout tourne **sur ton Mac**. Pas de compte, pas de clé, rien n'est envoyé.
 
 Il faut macOS 13 ou plus récent sur une puce Apple (M1 ou plus récente), et Stremio pour ordinateur.
 
-
-1. **Télécharge** le fichier `Smart-Subtitle-Sync-…-macOS-AppleSilicon.zip` dans la page [Releases](../../releases), puis décompresse-le.
-2. **Glisse** *Smart Subtitle Sync* dans ton dossier **Applications**.
-3. **Premier lancement.** L'app est gratuite et open source, mais pas certifiée par Apple (ça coûte 99 $ par an). macOS te prévient donc la première fois :
-   - clic droit sur l'app › **Ouvrir** › **Ouvrir** ;
+1. **Télécharge** `Smart-Subtitle-Sync-…-macOS.dmg` dans la page [Releases](../../releases) et ouvre-le.
+2. **Glisse** *Smart Subtitle Sync* sur le dossier **Applications** dans la fenêtre qui s'ouvre.
+3. **Premier lancement.** L'app est gratuite et open source, mais pas certifiée par Apple. macOS te prévient donc la première fois :
+   - clic droit sur l'app dans Applications › **Ouvrir** › **Ouvrir** ;
    - si macOS refuse : **Réglages Système › Confidentialité et sécurité**, tout en bas › **Ouvrir quand même** ;
    - si ça bloque encore, tape une fois dans le Terminal :
      ```bash
@@ -50,13 +49,13 @@ C'est tout. Smart Sync démarre maintenant tout seul quand Stremio s'ouvre, et s
 
 Il faut Windows 10 ou 11 (64 bits) et Stremio pour ordinateur.
 
-1. **Télécharge** `Smart-Subtitle-Sync-…-Windows.zip` dans la page [Releases](../../releases) et décompresse-le dans un dossier où il restera (par exemple `Documents\Smart Subtitle Sync`).
-2. Double-clique sur **`SmartSubtitleSync.exe`**. L'app n'est pas signée : si Windows SmartScreen te prévient, clique sur **Informations complémentaires › Exécuter quand même**. Certains antivirus signalent aussi par erreur les apps empaquetées avec PyInstaller.
-3. L'icône apparaît dans la **zone de notification**, en bas à droite (parfois cachée sous la flèche `^`). Clic droit dessus › **Copier l'adresse de l'add-on**.
-4. Dans **Stremio › Extensions**, colle l'adresse avec Ctrl+V et clique sur **Installer**.
-5. Clic droit sur l'icône › **Démarrer avec Windows**, pour ne plus y penser.
+1. **Télécharge** `Smart-Subtitle-Sync-…-Windows-Setup.exe` dans la page [Releases](../../releases) et lance-le.
+2. L'installateur n'est pas signé : si Windows SmartScreen te prévient, clique sur **Informations complémentaires › Exécuter quand même**. (Certains antivirus signalent aussi par erreur les apps empaquetées avec PyInstaller.)
+3. Suis l'installation en laissant cochée **« Démarrer avec Windows »**. Pas besoin de droits administrateur.
+4. L'icône apparaît dans la **zone de notification**, en bas à droite (parfois cachée sous la flèche `^`). Clic droit dessus › **Copier l'adresse de l'add-on**.
+5. Dans **Stremio › Extensions**, colle l'adresse avec Ctrl+V et clique sur **Installer**.
 
-La version Windows utilise le même moteur. Son menu (clic droit sur l'icône) affiche l'épisode en cours et le résultat, le réglage fin ±100 ms, la relance, la langue et le dossier du journal.
+Son menu (clic droit sur l'icône) affiche l'épisode en cours et le résultat, le réglage fin ±100 ms, la relance, la langue et le dossier du journal. Elle se désinstalle comme n'importe quelle app, depuis les Paramètres de Windows.
 
 ## Utilisation
 
