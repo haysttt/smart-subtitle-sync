@@ -12,6 +12,7 @@ Déroulé :
 """
 
 import gzip
+import hashlib
 import json
 import os
 import threading
@@ -20,6 +21,7 @@ import traceback
 import urllib.parse
 import urllib.request
 from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__, align, media, pipeline, subtitles
@@ -28,7 +30,7 @@ PORT = 47810
 OPENSUBTITLES = "https://opensubtitles-v3.strem.io"
 DATA_DIR = os.path.expanduser("~/Library/Application Support/SmartSubtitleSync")
 SETTINGS_PATH = os.path.join(DATA_DIR, "settings.json")
-DEFAULT_SETTINGS = {"languages": ["fra"], "max_candidates": 8, "wait_seconds": 25}
+DEFAULT_SETTINGS = {"languages": ["fra"], "max_candidates": 8, "wait_seconds": 20}
 LANG_ALIASES = {"fra": {"fra", "fre", "fr"}, "eng": {"eng", "en"}, "spa": {"spa", "es"},
                 "deu": {"deu", "ger", "de"}, "ita": {"ita", "it"}, "por": {"por", "pt"}}
 
@@ -44,6 +46,7 @@ MANIFEST = {
 }
 
 jobs = {}
+jobs_by_token = {}
 jobs_lock = threading.Lock()
 
 
@@ -67,9 +70,17 @@ def settings():
     return s
 
 
+try:
+    import certifi
+    import ssl
+    SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    SSL_CONTEXT = None
+
+
 def http_get(url, timeout=15):
     req = urllib.request.Request(url, headers={"User-Agent": f"SmartSubtitleSync/{__version__}"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=SSL_CONTEXT) as r:
         data = r.read()
     if data[:2] == b"\x1f\x8b":
         data = gzip.decompress(data)
@@ -90,6 +101,9 @@ def decode(data):
 class Job:
     def __init__(self, key, kind, media_id, extra, languages):
         self.key, self.kind, self.media_id, self.extra = key, kind, media_id, extra
+        # Adresse de piste sans espaces ni caractères spéciaux : Stremio la fait passer
+        # par son serveur de streaming, qui supporte mal les noms de fichiers encodés.
+        self.token = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
         self.languages = languages
         self.done = threading.Event()
         self.results = {}   # langue → {"srt": texte, "label": ..., "result": ...}
@@ -111,7 +125,13 @@ class Job:
         name = self.extra.get("filename", self.media_id)
         log(f"[{self.media_id}] Nouvel épisode : {name}")
 
+        # L'écoute du film démarre tout de suite, en parallèle des téléchargements.
+        listened = {}
+        listener = threading.Thread(target=self._listen, args=(listened,), daemon=True)
+        listener.start()
+
         # 1. Sous-titres candidats (OpenSubtitles, comme l'add-on officiel).
+        self.status = "recherche des sous-titres"
         query = urllib.parse.urlencode({k: v for k, v in self.extra.items()
                                         if k in ("videoHash", "videoSize", "filename")})
         url = f"{OPENSUBTITLES}/subtitles/{self.kind}/{self.media_id}" + (f"/{query}" if query else "") + ".json"
@@ -122,37 +142,32 @@ class Job:
             candidates[lang] = [s for s in found if s.get("lang") in codes][: cfg["max_candidates"]]
             log(f"[{self.media_id}] {len(candidates[lang])} sous-titre(s) « {lang} » trouvé(s)")
 
+        def download(s):
+            try:
+                return s.get("id"), decode(http_get(s["url"]))
+            except Exception as e:
+                log(f"[{self.media_id}] téléchargement {s.get('id')} impossible : {e}")
+                return None
+
         texts = {}
-        for lang, subs_list in candidates.items():
-            texts[lang] = []
-            for s in subs_list:
-                try:
-                    texts[lang].append((s.get("id"), decode(http_get(s["url"]))))
-                except Exception as e:
-                    log(f"[{self.media_id}] téléchargement {s.get('id')} impossible : {e}")
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for lang, subs_list in candidates.items():
+                texts[lang] = [t for t in pool.map(download, subs_list) if t]
 
         # Version de secours immédiate : le premier candidat tel quel.
         for lang, lst in texts.items():
             if lst:
                 self.results[lang] = {"srt": subtitles.load(lst[0][1], is_text=True).to_string("srt"),
                                       "label": "non recalé (analyse en cours)", "result": None}
+        log(f"[{self.media_id}] sous-titres prêts en {time.time() - self.started:.1f} s, écoute du film…")
 
-        # 2. Le fichier en cours de lecture dans Stremio.
-        self.status = "recherche du fichier"
-        stream = None
-        for _ in range(30):
-            stream = self._find_stream()
-            if stream:
-                break
-            time.sleep(1)
-        if not stream:
-            self.status = "fichier introuvable dans Stremio (flux non torrent ?) : sous-titres non recalés"
+        self.status = "écoute des passages"
+        listener.join(timeout=120)
+        windows = listened.get("windows")
+        if not windows:
+            self.status = listened.get("error", "écoute du film impossible") + " : sous-titres non recalés"
             log(f"[{self.media_id}] {self.status}")
             return
-
-        # 3. Écoute (une seule fois pour tous les candidats).
-        self.status = "écoute des passages"
-        windows = pipeline.listen(stream, log=lambda m: log(f"[{self.media_id}] {m.strip()}"))
 
         # 4. Recalage de chaque candidat, on garde le meilleur.
         self.status = "recalage"
@@ -186,6 +201,23 @@ class Job:
                 log(f"[{self.media_id}] ⚠️ {lang} : aucun candidat recalable (autre version ?) — "
                     "envoi du premier sous-titre tel quel")
         self.status = "terminé"
+
+    def _listen(self, out):
+        try:
+            stream = None
+            for _ in range(30):
+                stream = self._find_stream()
+                if stream:
+                    break
+                time.sleep(1)
+            if not stream:
+                out["error"] = "fichier introuvable dans Stremio (flux non torrent ?)"
+                return
+            t0 = time.time()
+            out["windows"] = pipeline.listen(stream, log=lambda m: log(f"[{self.media_id}] {m.strip()}"))
+            log(f"[{self.media_id}] écoute terminée en {time.time() - t0:.1f} s")
+        except Exception as e:
+            out["error"] = f"écoute impossible ({e})"
 
     def _find_stream(self):
         try:
@@ -223,6 +255,7 @@ def get_job(kind, media_id, extra):
         if job is None:
             job = Job(key, kind, media_id, extra, settings()["languages"])
             jobs[key] = job
+            jobs_by_token[job.token] = job
             threading.Thread(target=job.run, daemon=True).start()
         elif "videoSize" in extra and "videoSize" not in job.extra:
             job.extra.update(extra)  # la 2e requête de Stremio apporte taille et hash
@@ -250,6 +283,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
+        if path not in ("/", "/statut"):
+            log(f"← {path[:120]} (client : {self.headers.get('User-Agent', '?')[:40]})")
         try:
             if path == "/manifest.json":
                 return self.send(200, json.dumps(MANIFEST), "application/json")
@@ -268,21 +303,22 @@ class Handler(BaseHTTPRequestHandler):
         kind, media_id = parts[0], parts[1].removesuffix(".json")
         extra = dict(urllib.parse.parse_qsl(parts[2].removesuffix(".json"))) if len(parts) > 2 else {}
         job = get_job(kind, media_id, extra)
-        token = urllib.parse.quote(job.key, safe="")
         tracks = [{"id": f"smartsync-{lang}", "lang": lang,
-                   "url": f"http://127.0.0.1:{PORT}/sub/{token}/{lang}.srt"} for lang in job.languages]
+                   "url": f"http://127.0.0.1:{PORT}/sub/{job.token}/{lang}.srt"} for lang in job.languages]
         self.send(200, json.dumps({"subtitles": tracks}), "application/json")
 
     def subtitle_file(self, path):
         _, _, token, fname = path.split("/", 3)
-        key, lang = urllib.parse.unquote(token), fname.removesuffix(".srt")
-        job = jobs.get(key)
+        lang = fname.removesuffix(".srt").removesuffix(".vtt")
+        job = jobs_by_token.get(token)
         if job is None:
-            return self.send(404, "analyse inconnue", "text/plain")
+            log(f"Piste demandée pour une analyse inconnue ({token}) : Smart Sync a redémarré ? Relance l'épisode.")
+            srt = "1\n00:00:01,000 --> 00:00:10,000\nSmart Sync a redémarré : relance l'épisode.\n"
+            return self.send(200, srt, "application/x-subrip; charset=utf-8")
         job.done.wait(timeout=settings()["wait_seconds"])
         entry = job.results.get(lang)
         if entry is None:
-            srt = "1\n00:00:01,000 --> 00:00:08,000\nSmart Sync : aucun sous-titre trouvé dans cette langue.\n"
+            srt = f"1\n00:00:01,000 --> 00:00:10,000\nSmart Sync : pas de sous-titre ({job.status}).\n"
         else:
             srt = entry["srt"]
         log(f"[{job.media_id}] Stremio a reçu la piste {lang} ({entry['label'] if entry else 'vide'})")

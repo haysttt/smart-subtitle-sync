@@ -10,7 +10,7 @@ class Stremio(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         if self.path == "/stats.json":
-            body = json.dumps({"abc": {"infoHash": "abc", "files": [{"name": "film.mkv", "length": SIZE}]}}).encode()
+            body = json.dumps({"abc": {"infoHash": "abc", "files": [{"name": os.path.basename(FILM), "length": SIZE}]}}).encode()
             self.send_response(200); self.send_header("Content-Length", len(body)); self.end_headers(); self.wfile.write(body); return
         rng = self.headers.get("Range")
         start, end = 0, SIZE - 1
