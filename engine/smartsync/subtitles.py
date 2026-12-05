@@ -1,4 +1,4 @@
-"""Lecture, correction et écriture des fichiers de sous-titres (SRT, VTT, ASS…)."""
+"""Reading, correcting and writing subtitle files (SRT, VTT, ASS…)."""
 
 import copy
 
@@ -15,7 +15,7 @@ def load(path_or_text, is_text=False):
 
 
 def dialogue_events(subs):
-    """(début, fin) en secondes des répliques, sans les lignes vides ni les commentaires."""
+    """(start, end) in seconds of the dialogue lines, without empty lines or comments."""
     events = []
     for line in subs:
         if line.is_comment or not line.plaintext.strip():
@@ -25,9 +25,9 @@ def dialogue_events(subs):
 
 
 def apply(subs, scale, offset):
-    """Copie corrigée : nouveau temps = ancien temps × scale + offset (en secondes).
+    """Corrected copy: new time = old time × scale + offset (in seconds).
 
-    Le fichier d'origine n'est jamais modifié.
+    The original file is never modified.
     """
     fixed = copy.deepcopy(subs)
     for line in fixed:

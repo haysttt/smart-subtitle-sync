@@ -1,7 +1,8 @@
-"""Ligne de commande du moteur.
+"""Engine command line.
 
-  python -m smartsync sync  --media FILM --sub SOUS-TITRE.srt --out CORRIGE.srt
-  python -m smartsync bench [--media FILM | --stremio] [--truth VERITE.srt]
+  python -m smartsync sync  --media VIDEO --sub SUBTITLE.srt --out FIXED.srt
+  python -m smartsync bench [--media VIDEO | --stremio] [--truth TRUTH.srt]
+  python -m smartsync serve
 """
 
 import argparse
@@ -38,7 +39,7 @@ def print_result(res):
 # ------------------------------------------------------------------ bench
 
 def distort(truth, kind, cut_at):
-    """Fabrique un sous-titre défectueux à partir d'un sous-titre parfait."""
+    """Builds a broken subtitle from a perfect one."""
     bad = copy.deepcopy(truth)
     ratio = 25 / 23.976
     keep = []
@@ -52,7 +53,7 @@ def distort(truth, kind, cut_at):
             s, e = s / ratio - 1.5, e / ratio - 1.5
         elif kind == "C":
             if cut_at <= s < cut_at + 90:
-                continue  # scène retirée
+                continue  # scene removed
             if s >= cut_at + 90:
                 s, e = s - 90, e - 90
         line.start, line.end = int(s * 1000), int(e * 1000)

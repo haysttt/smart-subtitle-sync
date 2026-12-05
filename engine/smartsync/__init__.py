@@ -1,3 +1,3 @@
-"""Smart Subtitle Sync — moteur de synchronisation des sous-titres."""
+"""Smart Subtitle Sync — subtitle synchronisation engine."""
 
-__version__ = "0.12.0"
+__version__ = "0.12.1"

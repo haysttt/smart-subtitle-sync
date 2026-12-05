@@ -9,10 +9,6 @@
   No more fiddling with the delay slider for 10 minutes.
 </p>
 
-<p align="center">
-  <a href="README.fr.md">🇫🇷 Version française</a>
-</p>
-
 ---
 
 ## What it does
@@ -131,7 +127,6 @@ The Mac script compiles the SwiftUI app and downloads a standalone Python and st
 cd engine && python3 -m smartsync bench --stremio    # with an episode playing in Stremio
 ```
 
-Development notes and the early test kits are in [`dev/`](dev).
 
 ## Credits
 

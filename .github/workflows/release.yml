@@ -1,9 +1,9 @@
-# Version Windows : compilée ici, sur un PC Windows de GitHub.
-# (La version Mac est compilée sur le Mac de haysttt puis envoyée dans la Release.)
+# Windows build, made on a GitHub Windows runner.
+# (The Mac build is made on a Mac with Publish-mac.command and uploaded to the Release.)
 #
-# Se lance :
-#   - tout seul quand une Release est publiée (par Publier-mac.command) → ajoute l'installateur Windows ;
-#   - à la main : onglet Actions › Windows › Run workflow → l'installateur est dans « Artifacts ».
+# Runs:
+#   - automatically when a Release is published → adds the Windows installer to it;
+#   - by hand: Actions › Windows › Run workflow → the installer is in "Artifacts".
 name: Windows
 
 on:
@@ -24,10 +24,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Dépendances
+      - name: Dependencies
         run: pip install -r engine/requirements.txt -r windows/requirements.txt
 
-      - name: FFmpeg (build statique BtbN)
+      - name: FFmpeg (BtbN static build)
         shell: pwsh
         run: |
           Invoke-WebRequest "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile ffmpeg.zip
@@ -35,10 +35,10 @@ jobs:
           New-Item -ItemType Directory -Force windows/bin | Out-Null
           Get-ChildItem ffmpeg -Recurse -Include ffmpeg.exe,ffprobe.exe | Copy-Item -Destination windows/bin
 
-      - name: Icône .ico
+      - name: .ico icon
         run: python -c "from PIL import Image; Image.open('app/Icon/icon-1024.png').save('windows/icon.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
 
-      - name: Compilation (PyInstaller)
+      - name: Build (PyInstaller)
         run: >
           pyinstaller --noconfirm --windowed --name SmartSubtitleSync
           --icon windows/icon.ico
@@ -50,7 +50,7 @@ jobs:
           --hidden-import smartsync.pipeline --hidden-import pystray._win32
           windows/smartsync_tray.py
 
-      - name: Auto-test de l'exe
+      - name: Self-test of the exe
         shell: pwsh
         run: |
           $p = Start-Process dist/SmartSubtitleSync/SmartSubtitleSync.exe -ArgumentList "--selftest" -Wait -PassThru
@@ -58,7 +58,7 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Select-String -Path dist/SmartSubtitleSync/selftest.txt -Pattern "^OK")) { exit 1 }
           Remove-Item dist/SmartSubtitleSync/selftest.txt
 
-      - name: Installateur (Inno Setup)
+      - name: Installer (Inno Setup)
         id: setup
         shell: pwsh
         run: |
@@ -70,14 +70,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           "name=dist/Smart-Subtitle-Sync-$v-Windows-Setup.exe" >> $env:GITHUB_OUTPUT
 
-      - name: Garder l'installateur (lancement manuel)
+      - name: Keep the installer (manual run)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: Smart-Subtitle-Sync-Windows-Setup
           path: ${{ steps.setup.outputs.name }}
 
-      - name: Ajouter à la Release
+      - name: Add to the Release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}

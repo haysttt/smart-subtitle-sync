@@ -1,10 +1,10 @@
-"""Calcul de la correction : on fait coïncider le code-barres des sous-titres
-avec celui de la parole, passage par passage.
+"""Computing the correction: slide the subtitle barcode over the speech
+barcode, slice by slice, until they line up.
 
-Modèle : temps dans le film = temps du sous-titre × étirement + décalage.
-  - cas A : étirement = 1, seul le décalage change ;
-  - cas B : étirement = un rapport de cadence connu (25 / 23,976, etc.) ;
-  - cas C : les passages ne s'accordent sur aucun couple (coupures / scènes en plus).
+Model: time in the video = subtitle time × scale + offset.
+  - case A: scale = 1, only the offset changes;
+  - case B: scale = a known frame-rate ratio (25 / 23.976, etc.);
+  - case C: the slices agree on no single pair (scenes cut or added).
 """
 
 from dataclasses import dataclass, field
@@ -13,7 +13,7 @@ import numpy as np
 
 from .speech import FRAME, subtitle_track
 
-# Rapports de cadence courants entre deux versions d'un même film.
+# Common frame-rate ratios between two releases of the same video.
 FPS_RATIOS = {
     "none": 1.0,
     "25 → 23.976": 25 / 23.976,
@@ -24,12 +24,12 @@ FPS_RATIOS = {
     "24 → 25": 24 / 25,
 }
 
-AGREE = 0.30       # deux passages « d'accord » si leurs décalages diffèrent de moins de 300 ms
-# Biais constant de la méthode, mesuré au banc P1 (faux film : −0,10 s ;
-# From S01E01 : −0,12 s) : le moteur recale les répliques un peu trop tôt.
+AGREE = 0.30       # two slices "agree" if their offsets differ by less than 300 ms
+# Constant bias of the method, measured on the benchmark (synthetic film: −0.10 s;
+# real episode: −0.12 s): the raw estimate places lines slightly too early.
 BIAS = 0.12
 
-MIN_SHARPNESS = 0.15  # pic assez net pour être cru (le vrai garde-fou : l'accord entre passages)
+MIN_SHARPNESS = 0.15  # peak sharp enough to be trusted (the real safeguard: agreement between slices)
 
 
 @dataclass
@@ -38,7 +38,7 @@ class Result:
     scale: float = 1.0
     offset: float = 0.0       # secondes
     ratio_name: str = "none"
-    confidence: float = 0.0   # 0 à 1
+    confidence: float = 0.0   # 0 to 1
     usable: int = 0           # passages exploitables
     agreeing: int = 0         # passages d'accord avec la correction retenue
     message: str = ""
@@ -46,7 +46,7 @@ class Result:
 
 
 def _xcorr(u, v):
-    """Score de correspondance de v glissé le long de u (mode « valid »), par FFT."""
+    """Match score of v slid along u ("valid" mode), via FFT."""
     n = len(u) + len(v)
     size = 1 << (n - 1).bit_length()
     fu = np.fft.rfft(u, size)
@@ -56,9 +56,9 @@ def _xcorr(u, v):
 
 
 def window_scores(speech, t_audio, events, scale, search):
-    """Courbe de score en fonction du décalage pour un passage.
+    """Score curve as a function of the offset, for one slice.
 
-    Renvoie (décalages, scores) : décalage = temps film − temps sous-titre étiré.
+    Returns (offsets, scores): offset = video time − stretched subtitle time.
     """
     length = len(speech) * FRAME
     ts0 = t_audio - search
@@ -73,10 +73,10 @@ def window_scores(speech, t_audio, events, scale, search):
 
 
 def _best(offsets, scores):
-    """Meilleur décalage et netteté du pic.
+    """Best offset and sharpness of the peak.
 
-    Netteté = hauteur du pic au-dessus du meilleur concurrent situé à plus
-    d'une seconde, rapportée à la dispersion des scores. 0 = deux pics à égalité.
+    Sharpness = height of the peak above the best rival more than one second
+    away, relative to the spread of the scores. 0 = two equal peaks.
     """
     i = int(np.argmax(scores))
     spread = scores.std() or 1.0
@@ -86,7 +86,7 @@ def _best(offsets, scores):
 
 
 def _consensus(measures):
-    """Plus grand groupe de passages qui s'accordent sur le même décalage."""
+    """Largest group of slices that agree on the same offset."""
     good = [m for m in measures if m["sharpness"] >= MIN_SHARPNESS]
     best_group = []
     for m in good:
@@ -98,7 +98,7 @@ def _consensus(measures):
 
 
 def _refine(group):
-    """Affine le décalage à 10 ms près en additionnant les courbes des passages d'accord."""
+    """Refines the offset to 10 ms by adding up the curves of the agreeing slices."""
     center = float(np.median([m["offset"] for m in group]))
     total = {}
     for m in group:
@@ -111,7 +111,7 @@ def _refine(group):
 
 
 def estimate(windows, events, search=90.0):
-    """`windows` : liste de (temps de début dans le film, code-barres de parole)."""
+    """`windows`: list of (start time in the video, speech barcode)."""
     # Passages sans parole, ou « tout parole » (musique, bruit) : inutilisables.
     windows = [(t, s) for t, s in windows if len(s) > 1000 and 0.05 < s.mean() < 0.85]
     if len(windows) < 3:

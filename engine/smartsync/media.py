@@ -1,8 +1,8 @@
-"""Accès au média : durée, lecture de passages audio, piste de sous-titres intégrée.
+"""Media access: duration, reading audio slices, built-in subtitle tracks.
 
-Le média peut être un fichier local ou une adresse HTTP (le serveur de
-streaming de Stremio sur 127.0.0.1:11470 accepte les lectures par plages,
-ce qui permet de lire un passage sans télécharger tout le fichier).
+The media can be a local file or an HTTP address (Stremio's streaming
+server on 127.0.0.1:11470 accepts range requests, so a slice can be read
+without downloading the whole file).
 """
 
 import json
@@ -16,7 +16,7 @@ import numpy as np
 
 SAMPLE_RATE = 16000
 
-# Sous Windows, chaque appel à FFmpeg ouvrirait une fenêtre noire : on la masque.
+# On Windows every FFmpeg call would open a console window: hide it.
 NO_WINDOW = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
 
 
@@ -29,7 +29,7 @@ def tool(name):
 
 
 def probe(media):
-    """Durée en secondes et liste des pistes de sous-titres texte."""
+    """Duration in seconds and list of text subtitle tracks."""
     out = subprocess.run(
         [tool("ffprobe"), "-v", "error", "-show_entries",
          "format=duration:stream=index,codec_type,codec_name:stream_tags=language,title",
@@ -53,7 +53,7 @@ def probe(media):
 
 
 def read_audio(media, start, length):
-    """Lit `length` secondes d'audio à partir de `start`, en mono 16 kHz (int16)."""
+    """Reads `length` seconds of audio from `start`, mono 16 kHz (int16)."""
     proc = subprocess.run(
         [tool("ffmpeg"), "-v", "error", "-ss", f"{max(0.0, start):.3f}", "-i", media,
          "-t", f"{length:.3f}", "-vn", "-sn", "-dn", "-ac", "1", "-ar", str(SAMPLE_RATE),
@@ -64,16 +64,16 @@ def read_audio(media, start, length):
 
 
 def read_windows(media, starts, length, parallel=3):
-    """Lit plusieurs passages en parallèle. Renvoie [(début, échantillons), ...]."""
+    """Reads several slices in parallel. Returns [(start, samples), ...]."""
     with ThreadPoolExecutor(max_workers=parallel) as pool:
         results = list(pool.map(lambda s: read_audio(media, s, length), starts))
     return list(zip(starts, results))
 
 
 def extract_subtitle(media, stream_index, out_path):
-    """Extrait une piste de sous-titres intégrée en SRT.
+    """Extracts a built-in subtitle track as SRT.
 
-    Attention : sur un torrent, cela oblige à lire tout le fichier.
+    Note: on a torrent this reads the whole file.
     """
     subprocess.run(
         [tool("ffmpeg"), "-v", "error", "-y", "-i", media, "-map", f"0:{stream_index}",

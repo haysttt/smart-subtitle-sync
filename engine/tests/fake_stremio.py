@@ -1,4 +1,4 @@
-"""Faux serveur de streaming Stremio (port 11470) + faux OpenSubtitles (port 11471) pour les tests."""
+"""Fake Stremio streaming server (port 11470) + fake OpenSubtitles (port 11471) for tests."""
 import json, os, re, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading

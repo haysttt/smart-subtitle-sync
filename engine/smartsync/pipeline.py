@@ -13,7 +13,7 @@ VIDEO_EXT = (".mkv", ".mp4", ".avi", ".m4v", ".mov", ".webm", ".ts")
 
 
 def listen(media_url, duration=None, log=print):
-    """Lit les passages et renvoie [(temps, code-barres de parole), ...]."""
+    """Reads the slices and returns [(time, speech barcode), ...]."""
     if duration is None:
         duration, _ = media.probe(media_url)
     starts = [round(duration * f, 1) for f in WINDOW_FRACTIONS]
@@ -28,7 +28,7 @@ def listen(media_url, duration=None, log=print):
 
 
 def active_stremio_stream(server=STREMIO_SERVER):
-    """Adresse du fichier vidéo que Stremio est en train de lire (le plus gros du torrent actif)."""
+    """Address of the video Stremio is playing (the largest file of the active torrent)."""
     with urllib.request.urlopen(f"{server}/stats.json", timeout=5) as r:
         stats = json.loads(r.read().decode("utf-8", "replace"))
     engines = stats.values() if isinstance(stats, dict) else stats

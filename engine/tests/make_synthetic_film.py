@@ -1,11 +1,10 @@
-"""Fabrique un faux film pour tester le moteur sans vrai film.
+"""Builds a fake film to test the engine without a real one.
 
-Les dialogues sont simulés par un son voisé (fondamentale + harmoniques,
-rythme de syllabes) sur un fond de bruit et de « musique ». La piste de
-sous-titres intégrée suit les dialogues, avec un peu d'imprécision comme
-dans un vrai fichier.
+Dialogue is simulated with a voiced sound (fundamental + harmonics, syllable
+rhythm) over background noise and "music". The built-in subtitle track
+follows the dialogue, with a little imprecision like a real file.
 
-  python make_synthetic_film.py SORTIE.mkv [durée en minutes]
+  python make_synthetic_film.py OUTPUT.mkv [minutes]
 """
 
 import os
@@ -31,10 +30,10 @@ def voice(duration):
 
 def main(out, minutes=20):
     total = minutes * 60
-    audio = 0.02 * rng.standard_normal(total * SR)                   # bruit de fond
+    audio = 0.02 * rng.standard_normal(total * SR)                   # background noise
     t = np.arange(total * SR) / SR
     music = 0.04 * (np.sin(2 * np.pi * 110 * t) + np.sin(2 * np.pi * 164.8 * t)) \
-        * (np.sin(2 * np.pi * t / 240) > 0.6)                         # nappes musicales par moments
+        * (np.sin(2 * np.pi * t / 240) > 0.6)                         # musical pads now and then
     audio += music
 
     events, cursor = [], 5.0
@@ -61,13 +60,13 @@ def main(out, minutes=20):
 
     with open(srt, "w", encoding="utf-8") as f:
         for i, (s, e) in enumerate(events, 1):
-            f.write(f"{i}\n{fmt(s)} --> {fmt(e)}\nRéplique {i}\n\n")
+            f.write(f"{i}\n{fmt(s)} --> {fmt(e)}\nLine {i}\n\n")
 
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=black:s=160x90:r=1:d={total}",
                     "-i", wav, "-i", srt, "-map", "0", "-map", "1", "-map", "2",
                     "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-c:s", "srt",
                     "-metadata:s:s:0", "language=eng", "-shortest", out], check=True)
-    print(f"{out} : {minutes} min, {len(events)} répliques")
+    print(f"{out}: {minutes} min, {len(events)} lines")
 
 
 if __name__ == "__main__":
