@@ -26,7 +26,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__, align, i18n, pipeline, subtitles
-from .i18n import t
+from .i18n import Text, t
 
 PORT = 47810
 OPENSUBTITLES = "https://opensubtitles-v3.strem.io"
@@ -145,14 +145,14 @@ class Job:
         self.results = {}    # language → {"srt": text, "label": ..., "result": ...}
         self.base = {}       # language → (original, re-timed) for preview and fine-tuning
         self.manual_ms = {}  # language → manual offset added by the user
-        self.status = t("status_starting")
+        self.status = Text("status_starting")
         self.started = time.time()
 
     def run(self):
         try:
             self._run()
         except Exception as e:
-            self.status = t("status_error", error=e)
+            self.status = Text("status_error", error=str(e))
             log(f"[{self.media_id}] ERROR {e}\n{traceback.format_exc()}")
         finally:
             self.done.set()
@@ -168,7 +168,7 @@ class Job:
         listener.start()
 
         # 1. Candidate subtitles (OpenSubtitles, like Stremio's official add-on).
-        self.status = t("status_searching")
+        self.status = Text("status_searching")
         query = urllib.parse.urlencode({k: v for k, v in self.extra.items()
                                         if k in ("videoHash", "videoSize", "filename")})
         url = f"{OPENSUBTITLES}/subtitles/{self.kind}/{self.media_id}" + (f"/{query}" if query else "") + ".json"
@@ -196,22 +196,22 @@ class Job:
             if lst:
                 first = subtitles.load(lst[0][1], is_text=True)
                 self.base[lang] = (first, first)
-                self.results[lang] = {"srt": first.to_string("srt"), "label": t("label_pending"), "result": None}
+                self.results[lang] = {"srt": first.to_string("srt"), "label": Text("label_pending"), "result": None}
         log(f"[{self.media_id}] subtitles ready after {time.time() - self.started:.1f} s, listening…")
 
-        self.status = t("status_listening")
+        self.status = Text("status_listening")
         listener.join(timeout=120)
         windows = listened.get("windows")
         if not windows:
-            reason = listened.get("error", t("status_listen_failed"))
-            self.status = t("status_not_synced", reason=reason)
+            reason = listened.get("error", Text("status_listen_failed"))
+            self.status = Text("status_not_synced", reason=reason)
             for entry in self.results.values():
-                entry["label"] = t("status_not_synced", reason=reason)
+                entry["label"] = Text("status_not_synced", reason=reason)
             log(f"[{self.media_id}] {self.status}")
             return
 
         # 2. Re-time every candidate, keep the best.
-        self.status = t("status_syncing")
+        self.status = Text("status_syncing")
         for lang, lst in texts.items():
             best = None
             for sub_id, text in lst:
@@ -233,19 +233,19 @@ class Job:
             if best:
                 _, sub_id, subs, res = best
                 fixed = subtitles.apply(subs, res.scale, res.offset)
-                label = {"A": t("label_offset", offset=res.offset),
-                         "B": t("label_fps", ratio=res.ratio_name, offset=res.offset),
-                         "synced": t("label_synced")}[res.kind]
+                label = {"A": Text("label_offset", offset=res.offset),
+                         "B": Text("label_fps", ratio=res.ratio_name, offset=res.offset),
+                         "synced": Text("label_synced")}[res.kind]
                 self.base[lang] = (subs, fixed)
                 self.results[lang] = {"srt": fixed.to_string("srt"), "label": label, "result": res}
                 self._save(lang, sub_id, fixed, res)
                 log(f"[{self.media_id}] ✅ {lang}: candidate {sub_id} kept, {res.kind} {res.offset:+.2f} s, "
                     f"confidence {res.confidence:.0%}, ready after {time.time() - self.started:.0f} s")
             elif lang in self.results:
-                self.results[lang]["label"] = t("label_no_match")
+                self.results[lang]["label"] = Text("label_no_match")
                 log(f"[{self.media_id}] ⚠️ {lang}: no candidate could be re-timed (different release?), "
                     "sending the first one as-is")
-        self.status = t("status_done")
+        self.status = Text("status_done")
 
     def set_manual(self, lang, ms):
         if lang not in self.base:
@@ -262,17 +262,17 @@ class Job:
             return False
         self.done.clear()
         self.results, self.base, self.manual_ms = {}, {}, {}
-        self.status, self.started = t("status_starting"), time.time()
+        self.status, self.started = Text("status_starting"), time.time()
         threading.Thread(target=self.run, daemon=True).start()
         return True
 
     def summary(self):
         out = {"token": self.token, "media": self.media_id, "title": self.extra.get("filename", self.media_id),
-               "status": self.status, "done": self.done.is_set(),
+               "status": str(self.status), "done": self.done.is_set(),
                "elapsed": round(time.time() - self.started, 1), "tracks": {}}
         for lang, entry in self.results.items():
             res = entry["result"]
-            track = {"label": entry["label"], "manual_ms": self.manual_ms.get(lang, 0),
+            track = {"label": str(entry["label"]), "manual_ms": self.manual_ms.get(lang, 0),
                      "kind": res.kind if res else None, "offset": res.offset if res else 0,
                      "ratio": res.ratio_name if res else None,
                      "confidence": res.confidence if res else 0, "preview": []}
@@ -294,14 +294,14 @@ class Job:
                     break
                 time.sleep(1)
             if not stream:
-                out["error"] = t("status_no_file")
+                out["error"] = Text("status_no_file")
                 return
             t0 = time.time()
             out["windows"] = pipeline.listen(stream, log=lambda m: log(f"[{self.media_id}] {m.strip()}"))
             log(f"[{self.media_id}] listening done in {time.time() - t0:.1f} s")
         except Exception as e:
             log(f"[{self.media_id}] listening failed: {e}")
-            out["error"] = t("status_listen_failed")
+            out["error"] = Text("status_listen_failed")
 
     def _find_stream(self):
         try:

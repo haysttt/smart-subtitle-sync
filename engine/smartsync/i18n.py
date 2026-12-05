@@ -123,3 +123,17 @@ def language():
 def t(key, **values):
     table = STRINGS[key]
     return table.get(language(), table["en"]).format(**values)
+
+
+class Text:
+    """A translatable text, rendered in the interface language at the time it is shown
+    (so changing the language also changes texts produced earlier)."""
+
+    def __init__(self, key, **values):
+        self.key, self.values = key, values
+
+    def __str__(self):
+        return t(self.key, **{k: str(v) if isinstance(v, Text) else v for k, v in self.values.items()})
+
+    def __format__(self, spec):
+        return format(str(self), spec)
