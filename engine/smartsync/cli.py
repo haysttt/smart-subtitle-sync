@@ -21,18 +21,18 @@ from . import align, media, pipeline, subtitles
 def cmd_sync(args):
     subs = subtitles.load(args.sub)
     events = subtitles.dialogue_events(subs)
-    print(f"Sous-titre : {len(events)} répliques")
+    print(f"Subtitle: {len(events)} lines")
     windows = pipeline.listen(args.media)
     res = align.estimate(windows, events)
     print_result(res)
     if res.kind in ("A", "B"):
         subtitles.apply(subs, res.scale, res.offset).save(args.out)
-        print(f"Fichier corrigé : {args.out} (l'original n'est pas modifié)")
+        print(f"Corrected file: {args.out} (the original is left untouched)")
 
 
 def print_result(res):
-    print(f"  Résultat : {res.kind} — {res.message}")
-    print(f"  Confiance : {res.confidence:.0%} ({res.agreeing}/{res.usable} passages d'accord)")
+    print(f"  Result: {res.kind} — {res.message}")
+    print(f"  Confidence: {res.confidence:.0%} ({res.agreeing}/{res.usable} slices agree)")
 
 
 # ------------------------------------------------------------------ bench
@@ -72,93 +72,89 @@ def cmd_bench(args):
         print(msg, flush=True)
         log_lines.append(msg)
 
-    log("=== Smart Subtitle Sync — banc d'essai P1 ===")
+    log("=== Smart Subtitle Sync — benchmark ===")
     if args.stremio:
         url, name = pipeline.active_stremio_stream()
-        log(f"Épisode en cours dans Stremio : {name}")
+        log(f"Playing in Stremio: {name}")
     else:
         url, name = args.media, os.path.basename(args.media)
-        log(f"Média : {name}")
+        log(f"Media: {name}")
 
     duration, streams = media.probe(url)
-    log(f"Durée : {duration / 60:.1f} min ; pistes de sous-titres intégrées : "
-        f"{', '.join(s['language'] + (' ' + s['title'] if s['title'] else '') for s in streams) or 'aucune'}")
+    log(f"Duration: {duration / 60:.1f} min; built-in subtitle tracks: "
+        f"{', '.join(s['language'] + (' ' + s['title'] if s['title'] else '') for s in streams) or 'none'}")
 
     if args.truth:
         truth_path = args.truth
-        log(f"Référence : {truth_path}")
+        log(f"Reference: {truth_path}")
     else:
         if not streams:
-            log("ÉCHEC : pas de piste intégrée. Relance avec --truth un sous-titre que tu sais calé.")
+            log("FAILED: no built-in subtitle track. Run again with --truth and a subtitle you know is in sync.")
             return 1
         pick = next((s for s in streams if s["language"] in ("fre", "fra")), None) \
             or next((s for s in streams if s["language"] == "eng"), streams[0])
-        log(f"Référence : piste intégrée « {pick['language']} {pick['title']} » "
-            "(timing parfait par définition).")
-        log("  Extraction… sur un torrent pas encore téléchargé, cela peut prendre quelques minutes.")
+        log(f"Reference: built-in track '{pick['language']} {pick['title']}' "
+            "(perfect timing by definition).")
+        log("  Extracting… on a torrent not downloaded yet, this can take a few minutes.")
         t0 = time.time()
         truth_path = os.path.join(tempfile.mkdtemp(), "verite.srt")
         media.extract_subtitle(url, pick["index"], truth_path)
-        log(f"  Extraite en {time.time() - t0:.0f} s")
+        log(f"  Extracted in {time.time() - t0:.0f} s")
 
     truth = subtitles.load(truth_path)
     truth.events = [l for l in truth if not l.is_comment and l.plaintext.strip()]
-    log(f"  {len(truth)} répliques de référence")
+    log(f"  {len(truth)} reference lines")
 
-    log("\nÉcoute du film (une seule fois pour tous les essais)…")
+    log("\nListening to the video (once for all tests)…")
     windows = pipeline.listen(url, duration, log=log)
 
-    log("\nEssais :")
+    log("\nTests:")
     summary = []
-    for kind in ("aucun", "A", "B", "A+B", "C"):
-        bad, kept = distort(truth, kind if kind != "aucun" else "-", duration / 2)
+    for kind in ("none", "A", "B", "A+B", "C"):
+        bad, kept = distort(truth, kind if kind != "none" else "-", duration / 2)
         t0 = time.time()
         res = align.estimate(windows, subtitles.dialogue_events(bad))
         took = time.time() - t0
         before = errors(bad, truth, kept)
-        line = f"\n• Défaut {kind:5s} → détecté : {res.kind} ({res.message}) en {took:.1f} s, confiance {res.confidence:.0%}"
+        line = f"\n• Defect {kind:5s} → detected: {res.kind} ({res.message}) in {took:.1f} s, confidence {res.confidence:.0%}"
         log(line)
-        log(f"    Passages : " + ", ".join(
+        log("    Slices: " + ", ".join(
             f"{w['offset']:+.2f}s{'✓' if w['agrees'] else '·'}" for w in res.windows))
-        if res.kind in ("A", "B", "déjà calé"):
+        if res.kind in ("A", "B", "synced"):
             fixed = subtitles.apply(bad, res.scale, res.offset)
             after = errors(fixed, truth, kept)
             ok = np.median(after) < 0.15 and np.percentile(after, 95) < 0.40
-            log(f"    Écart avant : médiane {np.median(before):.2f} s ; "
-                f"après : médiane {np.median(after) * 1000:.0f} ms, 95 % sous {np.percentile(after, 95) * 1000:.0f} ms "
-                f"→ {'RÉUSSI' if ok else 'ÉCHEC'}")
-            summary.append((kind, "RÉUSSI" if ok else "ÉCHEC"))
+            log(f"    Error before: median {np.median(before):.2f} s; "
+                f"after: median {np.median(after) * 1000:.0f} ms, 95 % under {np.percentile(after, 95) * 1000:.0f} ms "
+                f"→ {'PASS' if ok else 'FAIL'}")
+            summary.append((kind, "PASS" if ok else "FAIL"))
         else:
             expected = kind == "C"
-            log(f"    Non corrigé → {'ATTENDU (cas C reconnu)' if expected else 'ÉCHEC'}")
-            summary.append((kind, "RÉUSSI" if expected else "ÉCHEC"))
+            log(f"    Not corrected → {'EXPECTED (case C detected)' if expected else 'FAIL'}")
+            summary.append((kind, "PASS" if expected else "FAIL"))
 
-    log("\nBilan : " + " | ".join(f"{k} {v}" for k, v in summary))
-    out = os.path.join(os.getcwd(), "rapport-p1.txt")
+    log("\nSummary: " + " | ".join(f"{k} {v}" for k, v in summary))
+    out = os.path.join(os.getcwd(), "benchmark-report.txt")
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(log_lines) + "\n")
-    log(f"Rapport enregistré : {out}")
+    log(f"Report saved: {out}")
     return 0
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="smartsync")
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("sync", help="corriger un sous-titre")
+    s = sub.add_parser("sync", help="re-time a subtitle file")
     s.add_argument("--media", required=True)
     s.add_argument("--sub", required=True)
     s.add_argument("--out", required=True)
-    b = sub.add_parser("bench", help="banc d'essai sur défauts fabriqués")
+    b = sub.add_parser("bench", help="benchmark on artificially broken subtitles")
     g = b.add_mutually_exclusive_group(required=True)
     g.add_argument("--media")
-    g.add_argument("--stremio", action="store_true", help="épisode en cours dans Stremio")
-    b.add_argument("--truth", help="sous-titre parfaitement calé (sinon : piste intégrée)")
-    sub.add_parser("serve", help="lancer l'add-on Stremio Smart Sync")
-    sub.add_parser("watch", help="lancer l'add-on quand Stremio s'ouvre, l'arrêter quand il se ferme")
+    g.add_argument("--stremio", action="store_true", help="use the episode playing in Stremio")
+    b.add_argument("--truth", help="a perfectly timed subtitle (default: the built-in track)")
+    sub.add_parser("serve", help="run the Smart Sync Stremio add-on")
     args = p.parse_args(argv)
-    if args.cmd == "watch":
-        from .watcher import watch
-        return watch()
     if args.cmd == "serve":
         from .addon import serve
         return serve()

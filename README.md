@@ -26,7 +26,9 @@ You press play in Stremio. Smart Subtitle Sync listens to a few short slices of 
 | **Offset + drift** | Both at once | ✅ |
 | **Wrong release** | Subtitle made for a cut with extra / missing scenes | ⚠️ Detected, not fixed yet |
 
-Everything runs **on your Mac**. No account, no API key, nothing is uploaded.
+Everything runs **on your computer**. No account, no API key, nothing is uploaded.
+
+**Languages.** The app is in English, French, Spanish, German, Italian and Portuguese (it follows your system, and you can change it in the menu). Subtitles can be fetched in English, French, Spanish, Portuguese (PT and BR), German, Italian, Dutch, Polish, Turkish, Russian and Arabic; the default is your system language.
 
 ## How it works
 
@@ -76,7 +78,7 @@ That's it. From now on, Smart Sync starts by itself when Stremio opens and stops
 1. **Download** `Smart-Subtitle-Sync-…-Windows-Setup.exe` from the [Releases](../../releases) page and run it.
 2. The installer isn't signed, so Windows SmartScreen may warn you: click **More info › Run anyway**. (Some antivirus tools also flag apps packaged with PyInstaller by mistake.)
 3. Click through the installer. Keep **"Start with Windows"** ticked. No admin rights needed.
-4. The icon appears in the **notification area** (bottom right, maybe under the `^` arrow). Right-click it › **Copier l'adresse de l'add-on** (copy the add-on address).
+4. The icon appears in the **notification area** (bottom right, maybe under the `^` arrow). Right-click it › **Copy the add-on address**.
 5. In **Stremio › Add-ons**, paste the address with Ctrl+V and click **Install**.
 
 Its menu (right-click the icon) shows the current episode and result, fine-tune ±100 ms, re-sync, language and the log folder. Uninstall it like any app from Windows Settings.
@@ -85,7 +87,7 @@ Its menu (right-click the icon) shows the current episode and result, fine-tune 
 
 - Start an episode and pick **Smart Sync** in Stremio's subtitle menu.
 - **Want it selected automatically?** Uninstall the **OpenSubtitles v3** add-on in Stremio. Smart Sync already fetches the same subtitles and becomes the first track of your language, so Stremio picks it by itself. You can reinstall OpenSubtitles anytime.
-- The menu-bar window shows what was found (e.g. *Offset fixed, +2.40 s, confidence 100 %*), a preview, a **fine-tune** control (±100 ms steps), **Re-sync**, your **language**, and the **history**.
+- The menu-bar window shows what was found (e.g. *Offset fixed, shifted by +2.40 s, confidence 100 %*), a preview, a **fine-tune** control (±100 ms steps), **Re-sync**, the **subtitle and interface languages**, and the **history**.
 
 After a fine-tune, re-select the Smart Sync track in Stremio to apply it.
 
@@ -94,11 +96,9 @@ After a fine-tune, re-select the Smart Sync track in Stremio to apply it.
 | What you see | What to do |
 |---|---|
 | No Smart Sync track | Make sure the menu-bar icon is filled (engine running), then restart the episode. |
-| The track says *"Smart Sync a redémarré"* | Restart the episode. |
-| *"Non recalé"* (not re-timed) | No candidate matches your release (different cut). The original subtitle is shown. |
-| Anything else | Menu › **Journal** opens the log folder. Open an [issue](../../issues) with `journal.txt`. |
-
-The interface is in French for now; English is on the roadmap.
+| The track says *"Smart Sync restarted"* | Restart the episode. |
+| *"Not re-timed"* | No candidate matches your release (different cut). The original subtitle is shown. |
+| Anything else | Menu › **Log** opens the log folder. Open an [issue](../../issues) with `log.txt`. |
 
 ## Privacy
 
@@ -111,7 +111,8 @@ Smart Sync only talks to Stremio's local streaming server on your Mac and to the
 - [ ] Wrong-release subtitles (piecewise alignment)
 - [ ] Direct HTTP / debrid streams
 - [x] Windows version
-- [ ] English interface, Intel Macs, Apple notarisation
+- [x] Interface in 6 languages
+- [ ] Intel Macs, Apple notarisation
 
 ## Build from source
 

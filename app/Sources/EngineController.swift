@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import ServiceManagement
 
-// MARK: - Données renvoyées par le moteur (API locale http://127.0.0.1:47810/api/…)
+// MARK: - Data returned by the engine (local API http://127.0.0.1:47810/api/…)
 
 struct PreviewLine: Decodable, Identifiable {
     let before: Int
@@ -41,24 +41,25 @@ struct EngineStatus: Decodable {
 struct HistoryItem: Decodable, Identifiable {
     let date: String
     let media: String
-    let fichier: String?
-    let langue: String
-    let type: String
-    let decalage_s: Double
-    let cadence: String
-    let confiance: Double
-    var id: String { date + media + langue }
+    let file: String?
+    let language: String
+    let kind: String
+    let offset_s: Double
+    let ratio: String
+    let confidence: Double
+    var id: String { date + media + language }
 }
 
-// MARK: - Contrôleur : surveille Stremio, démarre / arrête le moteur, parle à son API
+// MARK: - Controller: watches Stremio, starts / stops the engine, talks to its API
 
 @MainActor
 final class EngineController: ObservableObject {
     static let port = 47810
     static let manifestURL = "http://127.0.0.1:\(port)/manifest.json"
     static let languages: [(code: String, name: String)] = [
-        ("fra", "Français"), ("eng", "English"), ("spa", "Español"),
-        ("deu", "Deutsch"), ("ita", "Italiano"), ("por", "Português"),
+        ("eng", "English"), ("fra", "Français"), ("spa", "Español"), ("por", "Português"),
+        ("pob", "Português (Brasil)"), ("deu", "Deutsch"), ("ita", "Italiano"), ("nld", "Nederlands"),
+        ("pol", "Polski"), ("tur", "Türkçe"), ("rus", "Русский"), ("ara", "العربية"),
     ]
 
     @Published var stremioRunning = false
@@ -92,7 +93,7 @@ final class EngineController: ObservableObject {
         }
     }
 
-    // MARK: Stremio et moteur
+    // MARK: Stremio and engine
 
     private func checkStremio() {
         stremioRunning = NSWorkspace.shared.runningApplications.contains { app in
@@ -114,7 +115,7 @@ final class EngineController: ObservableObject {
         let engineDir = resources.appendingPathComponent("engine")
         let binDir = resources.appendingPathComponent("bin")
         guard FileManager.default.fileExists(atPath: python.path) else {
-            NSLog("Smart Sync : Python embarqué introuvable (\(python.path))")
+            NSLog("Smart Sync: bundled Python not found (\(python.path))")
             return
         }
         freePort()
@@ -125,6 +126,7 @@ final class EngineController: ObservableObject {
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "\(binDir.path):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["SMARTSYNC_LANG"] = L10n.lang
         p.environment = env
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
@@ -139,7 +141,7 @@ final class EngineController: ObservableObject {
             engine = p
             engineRunning = true
         } catch {
-            NSLog("Smart Sync : impossible de lancer le moteur : \(error)")
+            NSLog("Smart Sync: could not start the engine: \(error)")
         }
     }
 
@@ -150,12 +152,12 @@ final class EngineController: ObservableObject {
         status = nil
     }
 
-    /// Libère le port si une ancienne version (lancée à la main) l'occupe encore.
+    /// Frees the port if an older version (started by hand) still holds it.
     private func freePort() {
         run("/bin/sh", ["-c", "lsof -ti tcp:\(Self.port) | xargs kill 2>/dev/null"])
     }
 
-    /// Retire le démarrage automatique de la version précédente (scripts .command).
+    /// Removes the auto-start installed by early versions (.command scripts).
     private func removeLegacyLaunchAgent() {
         let label = "community.smartsubtitlesync"
         let plist = FileManager.default.homeDirectoryForCurrentUser
@@ -177,7 +179,7 @@ final class EngineController: ObservableObject {
         return p.terminationStatus
     }
 
-    // MARK: API du moteur
+    // MARK: Engine API
 
     func refresh() async {
         guard engineRunning else { return }
@@ -209,11 +211,17 @@ final class EngineController: ObservableObject {
         await refresh()
     }
 
+    /// Tells the engine which language to use for the texts it produces (track labels, statuses).
+    func setInterfaceLanguage() async {
+        _ = try? await post("settings", ["ui_language": L10n.lang])
+        await refresh()
+    }
+
     func toggleLaunchAtLogin(_ on: Bool) {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            NSLog("Smart Sync : ouverture à la connexion : \(error)")
+            NSLog("Smart Sync: launch at login: \(error)")
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }

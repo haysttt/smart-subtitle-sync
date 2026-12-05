@@ -24,7 +24,9 @@ Tu lances un épisode dans Stremio. Smart Subtitle Sync écoute quelques courts 
 | **Les deux** | Décalage + dérive | ✅ |
 | **Mauvaise version** | Sous-titre fait pour un montage avec des scènes en plus ou en moins | ⚠️ Détecté, pas encore corrigé |
 
-Tout tourne **sur ton Mac**. Pas de compte, pas de clé, rien n'est envoyé.
+Tout tourne **sur ton ordinateur**. Pas de compte, pas de clé, rien n'est envoyé.
+
+**Langues.** L'app est en anglais, français, espagnol, allemand, italien et portugais : elle suit la langue de ton système, et tu peux la changer dans le menu. Les sous-titres peuvent être récupérés dans 12 langues ; par défaut, celle de ton système.
 
 ## Installation sur Mac
 
@@ -61,7 +63,7 @@ Son menu (clic droit sur l'icône) affiche l'épisode en cours et le résultat, 
 
 - Lance un épisode et choisis **Smart Sync** dans le menu des sous-titres.
 - **Pour qu'elle soit choisie toute seule :** désinstalle l'add-on **OpenSubtitles v3** dans Stremio. Smart Sync récupère déjà les mêmes sous-titres et passe alors en premier dans ta langue. Tu peux réinstaller OpenSubtitles quand tu veux.
-- La fenêtre de la barre des menus affiche le résultat (par exemple *Décalage corrigé, +2,40 s, confiance 100 %*), un aperçu, un **réglage fin** (par pas de 100 ms), **Relancer la synchro**, la **langue** et l'**historique**.
+- La fenêtre de la barre des menus affiche le résultat (par exemple *Décalage corrigé, décalé de +2,40 s, confiance 100 %*), un aperçu, un **réglage fin** (par pas de 100 ms), **Relancer la synchro**, la **langue des sous-titres et de l'interface** et l'**historique**.
 
 Après un réglage fin, re-sélectionne la piste Smart Sync dans Stremio pour l'appliquer.
 
@@ -72,6 +74,6 @@ Après un réglage fin, re-sélectionne la piste Smart Sync dans Stremio pour l'
 | Pas de piste Smart Sync | Vérifie que l'icône de la barre des menus est pleine (moteur actif), puis relance l'épisode. |
 | La piste affiche « Smart Sync a redémarré » | Relance l'épisode. |
 | « Non recalé » | Aucun sous-titre ne correspond à ta version. Le sous-titre d'origine est affiché. |
-| Autre chose | Menu › **Journal** ouvre le dossier des journaux. Ouvre une [issue](../../issues) avec `journal.txt`. |
+| Autre chose | Menu › **Journal** ouvre le dossier des journaux. Ouvre une [issue](../../issues) avec `log.txt`. |
 
 Le fonctionnement détaillé, les mesures et la compilation sont dans la [version anglaise](README.md).

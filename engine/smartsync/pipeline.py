@@ -19,11 +19,11 @@ def listen(media_url, duration=None, log=print):
     starts = [round(duration * f, 1) for f in WINDOW_FRACTIONS]
     t0 = time.time()
     raw = media.read_windows(media_url, starts, WINDOW_LENGTH)
-    log(f"  {len(raw)} passages de {WINDOW_LENGTH:.0f} s lus en {time.time() - t0:.1f} s")
+    log(f"  {len(raw)} slices of {WINDOW_LENGTH:.0f} s read in {time.time() - t0:.1f} s")
     t0 = time.time()
     tracks = [(t, speech.speech_track(samples)) for t, samples in raw]
-    log(f"  Parole détectée en {time.time() - t0:.1f} s "
-        f"(part de parole par passage : {', '.join(f'{s.mean():.0%}' for _, s in tracks)})")
+    log(f"  Speech detected in {time.time() - t0:.1f} s "
+        f"(speech share per slice: {', '.join(f'{s.mean():.0%}' for _, s in tracks)})")
     return tracks
 
 
@@ -40,5 +40,5 @@ def active_stremio_stream(server=STREMIO_SERVER):
             if name.lower().endswith(VIDEO_EXT) and (best is None or size > best[2]):
                 best = (f"{server}/{ih}/{idx}", name, size)
     if best is None:
-        raise RuntimeError("Aucune vidéo en cours dans Stremio. Lance un épisode puis réessaie.")
+        raise RuntimeError("No video playing in Stremio. Start an episode and try again.")
     return best[0], best[1]

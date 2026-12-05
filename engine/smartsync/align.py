@@ -15,11 +15,11 @@ from .speech import FRAME, subtitle_track
 
 # Rapports de cadence courants entre deux versions d'un même film.
 FPS_RATIOS = {
-    "aucun": 1.0,
-    "25 → 23,976": 25 / 23.976,
-    "23,976 → 25": 23.976 / 25,
-    "24 → 23,976": 24 / 23.976,
-    "23,976 → 24": 23.976 / 24,
+    "none": 1.0,
+    "25 → 23.976": 25 / 23.976,
+    "23.976 → 25": 23.976 / 25,
+    "24 → 23.976": 24 / 23.976,
+    "23.976 → 24": 23.976 / 24,
     "25 → 24": 25 / 24,
     "24 → 25": 24 / 25,
 }
@@ -34,10 +34,10 @@ MIN_SHARPNESS = 0.15  # pic assez net pour être cru (le vrai garde-fou : l'acco
 
 @dataclass
 class Result:
-    kind: str                 # "A", "B", "C", "déjà calé" ou "insuffisant"
+    kind: str                 # "A", "B", "C", "synced" or "insufficient"
     scale: float = 1.0
     offset: float = 0.0       # secondes
-    ratio_name: str = "aucun"
+    ratio_name: str = "none"
     confidence: float = 0.0   # 0 à 1
     usable: int = 0           # passages exploitables
     agreeing: int = 0         # passages d'accord avec la correction retenue
@@ -115,8 +115,8 @@ def estimate(windows, events, search=90.0):
     # Passages sans parole, ou « tout parole » (musique, bruit) : inutilisables.
     windows = [(t, s) for t, s in windows if len(s) > 1000 and 0.05 < s.mean() < 0.85]
     if len(windows) < 3:
-        return Result("insuffisant", usable=len(windows),
-                      message="Pas assez de parole détectée dans les passages lus.")
+        return Result("insufficient", usable=len(windows),
+                      message="Not enough speech detected in the slices read.")
 
     candidates = []
     for name, scale in FPS_RATIOS.items():
@@ -137,28 +137,27 @@ def estimate(windows, events, search=90.0):
                "sharpness": round(m["sharpness"], 1), "agrees": m in group} for m in measures]
 
     if usable < 3:
-        return Result("insuffisant", usable=usable, windows=detail,
-                      message="Trop peu de répliques face aux passages lus.")
+        return Result("insufficient", usable=usable, windows=detail,
+                      message="Too few subtitle lines over the slices read.")
 
     ratio = n_group / usable
     if n_group < 3 or ratio < 0.6:
         return Result("C", usable=usable, agreeing=n_group, windows=detail,
                       confidence=round(ratio, 2),
-                      message="Les passages ne s'accordent sur aucun décalage unique : "
-                              "sous-titre probablement fait pour une autre version (scènes coupées "
-                              "ou ajoutées). Correction par morceaux prévue au prochain jalon.")
+                      message="The slices don't agree on a single offset: the subtitle was "
+                              "probably made for another release (scenes cut or added).")
 
     offset = _refine(group) + BIAS
     sharp = np.mean([m["sharpness"] for m in group])
     confidence = round(float(ratio * min(1.0, 0.5 + sharp)), 2)
 
     if scale == 1.0 and abs(offset) < 0.15:
-        kind, msg = "déjà calé", "Le sous-titre est déjà synchronisé (écart < 150 ms)."
-        offset = 0.0  # on ne touche pas à un sous-titre déjà bon
+        kind, msg = "synced", "Already in sync (< 150 ms)."
+        offset = 0.0  # leave a good subtitle untouched
     elif scale == 1.0:
-        kind, msg = "A", f"Décalage constant de {offset:+.2f} s."
+        kind, msg = "A", f"Constant offset of {offset:+.2f} s."
     else:
-        kind, msg = "B", f"Dérive de cadence ({name}) et décalage de {offset:+.2f} s."
+        kind, msg = "B", f"Frame-rate drift ({name}) and offset of {offset:+.2f} s."
 
     return Result(kind, scale=scale, offset=round(offset, 3), ratio_name=name,
                   confidence=confidence, usable=usable, agreeing=n_group,

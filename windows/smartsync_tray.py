@@ -1,7 +1,7 @@
-"""Smart Subtitle Sync pour Windows : icône dans la zone de notification.
+"""Smart Subtitle Sync for Windows: an icon in the notification area.
 
-Même moteur que la version Mac. L'add-on démarre quand Stremio s'ouvre et
-s'arrête quand il se ferme. Compilé en .exe par GitHub Actions (PyInstaller).
+Same engine as the Mac version. The add-on starts when Stremio opens and
+stops when it closes. Built into an .exe by GitHub Actions (PyInstaller).
 """
 
 import os
@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 
-# Dossier des ressources (dans l'exe compilé : _internal/), FFmpeg dans bin/.
+# Bundled resources (in the built exe: _internal/), FFmpeg in bin/.
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 os.environ["PATH"] = os.path.join(BASE, "bin") + os.pathsep + os.environ.get("PATH", "")
 if not getattr(sys, "frozen", False):
@@ -20,40 +20,96 @@ import psutil  # noqa: E402
 import pystray  # noqa: E402
 from PIL import Image  # noqa: E402
 
-from smartsync import __version__, addon  # noqa: E402
+from smartsync import __version__, addon, i18n  # noqa: E402
 
 APP_NAME = "Smart Subtitle Sync"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-LANGUAGES = [("fra", "Français"), ("eng", "English"), ("spa", "Español"),
-             ("deu", "Deutsch"), ("ita", "Italiano"), ("por", "Português")]
+SUBTITLE_LANGUAGES = [
+    ("eng", "English"), ("fra", "Français"), ("spa", "Español"), ("por", "Português"),
+    ("pob", "Português (Brasil)"), ("deu", "Deutsch"), ("ita", "Italiano"), ("nld", "Nederlands"),
+    ("pol", "Polski"), ("tur", "Türkçe"), ("rus", "Русский"), ("ara", "العربية"),
+]
+UI_LANGUAGES = [("en", "English"), ("fr", "Français"), ("es", "Español"),
+                ("de", "Deutsch"), ("it", "Italiano"), ("pt", "Português")]
+
+TEXT = {
+    "idle": {"en": "Idle — open Stremio", "fr": "En veille — ouvre Stremio", "es": "En espera — abre Stremio",
+             "de": "Inaktiv — öffne Stremio", "it": "In attesa — apri Stremio", "pt": "Em espera — abre o Stremio"},
+    "waiting": {"en": "Active — start an episode", "fr": "Actif — lance un épisode", "es": "Activo — inicia un episodio",
+                "de": "Aktiv — starte eine Episode", "it": "Attivo — avvia un episodio", "pt": "Ativo — inicia um episódio"},
+    "active": {"en": "active", "fr": "actif", "es": "activo", "de": "aktiv", "it": "attivo", "pt": "ativo"},
+    "asleep": {"en": "idle", "fr": "en veille", "es": "en espera", "de": "inaktiv", "it": "in attesa", "pt": "em espera"},
+    "confidence": {"en": "confidence", "fr": "confiance", "es": "confianza", "de": "Sicherheit",
+                   "it": "affidabilità", "pt": "confiança"},
+    "fine": {"en": "fine-tune", "fr": "réglage", "es": "ajuste", "de": "Feinabstimmung", "it": "regolazione", "pt": "ajuste"},
+    "plus": {"en": "Fine-tune +100 ms", "fr": "Réglage fin +100 ms", "es": "Ajuste fino +100 ms",
+             "de": "Feinabstimmung +100 ms", "it": "Regolazione fine +100 ms", "pt": "Ajuste fino +100 ms"},
+    "minus": {"en": "Fine-tune −100 ms", "fr": "Réglage fin −100 ms", "es": "Ajuste fino −100 ms",
+              "de": "Feinabstimmung −100 ms", "it": "Regolazione fine −100 ms", "pt": "Ajuste fino −100 ms"},
+    "reset": {"en": "Reset fine-tune", "fr": "Remettre le réglage à zéro", "es": "Restablecer el ajuste",
+              "de": "Feinabstimmung zurücksetzen", "it": "Azzera la regolazione", "pt": "Repor o ajuste"},
+    "resync": {"en": "Re-sync", "fr": "Relancer la synchro", "es": "Resincronizar", "de": "Neu synchronisieren",
+               "it": "Risincronizza", "pt": "Ressincronizar"},
+    "subs": {"en": "Subtitle language", "fr": "Langue des sous-titres", "es": "Idioma de los subtítulos",
+             "de": "Untertitelsprache", "it": "Lingua dei sottotitoli", "pt": "Idioma das legendas"},
+    "ui": {"en": "Interface language", "fr": "Langue de l'interface", "es": "Idioma de la interfaz",
+           "de": "Sprache der Oberfläche", "it": "Lingua dell'interfaccia", "pt": "Idioma da interface"},
+    "system": {"en": "System", "fr": "Système", "es": "Sistema", "de": "System", "it": "Sistema", "pt": "Sistema"},
+    "autostart": {"en": "Start with Windows", "fr": "Démarrer avec Windows", "es": "Iniciar con Windows",
+                  "de": "Mit Windows starten", "it": "Avvia con Windows", "pt": "Iniciar com o Windows"},
+    "always": {"en": "Active even without Stremio", "fr": "Actif même sans Stremio", "es": "Activo incluso sin Stremio",
+               "de": "Auch ohne Stremio aktiv", "it": "Attivo anche senza Stremio", "pt": "Ativo mesmo sem o Stremio"},
+    "copy": {"en": "Copy the add-on address", "fr": "Copier l'adresse de l'add-on", "es": "Copiar la dirección del add-on",
+             "de": "Add-on-Adresse kopieren", "it": "Copia l'indirizzo dell'add-on", "pt": "Copiar o endereço do add-on"},
+    "copied_title": {"en": "Add-on address copied", "fr": "Adresse de l'add-on copiée", "es": "Dirección del add-on copiada",
+                     "de": "Add-on-Adresse kopiert", "it": "Indirizzo dell'add-on copiato", "pt": "Endereço do add-on copiado"},
+    "copied_body": {"en": "In Stremio: Add-ons › search bar › Ctrl+V › Install.",
+                    "fr": "Dans Stremio : Extensions › barre de recherche › Ctrl+V › Installer.",
+                    "es": "En Stremio: Add-ons › barra de búsqueda › Ctrl+V › Instalar.",
+                    "de": "In Stremio: Add-ons › Suchleiste › Strg+V › Installieren.",
+                    "it": "In Stremio: Add-on › barra di ricerca › Ctrl+V › Installa.",
+                    "pt": "No Stremio: Add-ons › barra de pesquisa › Ctrl+V › Instalar."},
+    "reselect": {"en": "Re-select the Smart Sync track in Stremio to apply.",
+                 "fr": "Re-sélectionne la piste Smart Sync dans Stremio pour appliquer.",
+                 "es": "Vuelve a elegir la pista Smart Sync en Stremio para aplicarlo.",
+                 "de": "Wähle die Smart-Sync-Spur in Stremio erneut, um es anzuwenden.",
+                 "it": "Riseleziona la traccia Smart Sync in Stremio per applicare.",
+                 "pt": "Volta a escolher a faixa Smart Sync no Stremio para aplicar."},
+    "logs": {"en": "Open the log folder", "fr": "Ouvrir le dossier du journal", "es": "Abrir la carpeta del registro",
+             "de": "Protokollordner öffnen", "it": "Apri la cartella del registro", "pt": "Abrir a pasta do registo"},
+    "quit": {"en": "Quit", "fr": "Quitter", "es": "Salir", "de": "Beenden", "it": "Esci", "pt": "Sair"},
+}
+
+
+def tr(key):
+    return TEXT[key].get(i18n.language(), TEXT[key]["en"])
 
 
 class Tray:
     def __init__(self):
         self.server = None
-        self.stremio = False
         cfg = addon.settings()
         self.always_on = bool(cfg.get("always_on", False))
         icon_path = os.path.join(BASE, "icon-1024.png")
-        if not os.path.exists(icon_path):  # lancement depuis les sources
+        if not os.path.exists(icon_path):  # running from source
             icon_path = os.path.join(os.path.dirname(BASE), "app", "Icon", "icon-1024.png")
         image = Image.open(icon_path).resize((64, 64), Image.LANCZOS)
         self.icon = pystray.Icon("SmartSubtitleSync", image, APP_NAME, menu=self.menu())
 
-    # ------------------------------------------------------------ moteur
+    # ------------------------------------------------------------ engine
 
-    def stremio_running(self):
+    @staticmethod
+    def stremio_running():
         for p in psutil.process_iter(["name"]):
-            name = (p.info.get("name") or "").lower()
-            if "stremio" in name:
+            if "stremio" in (p.info.get("name") or "").lower():
                 return True
         return False
 
     def start_server(self):
         try:
             self.server = addon.make_server()
-        except OSError as e:  # port occupé
-            addon.log(f"Impossible de démarrer : {e}")
+        except OSError as e:  # port in use
+            addon.log(f"Could not start: {e}")
             self.server = None
             return
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -66,13 +122,12 @@ class Tray:
 
     def loop(self):
         while True:
-            self.stremio = self.stremio_running()
-            should_run = self.stremio or self.always_on
+            should_run = self.stremio_running() or self.always_on
             if should_run and not self.server:
                 self.start_server()
             elif not should_run and self.server:
                 self.stop_server()
-            self.icon.title = f"{APP_NAME} — {'actif' if self.server else 'en veille'}"
+            self.icon.title = f"{APP_NAME} — {tr('active') if self.server else tr('asleep')}"
             self.icon.update_menu()
             time.sleep(2)
 
@@ -80,10 +135,10 @@ class Tray:
 
     def status_text(self, _item=None):
         if not self.server:
-            return "En veille — ouvre Stremio"
+            return tr("idle")
         job = addon.current_job()
         if not job:
-            return "Actif — lance un épisode"
+            return tr("waiting")
         return f"▶ {job.extra.get('filename', job.media_id)[:60]}"
 
     def result_text(self, _item=None):
@@ -98,8 +153,8 @@ class Tray:
             return f"   {job.status}"
         manual = job.manual_ms.get(lang, 0)
         res = entry["result"]
-        conf = f", confiance {res.confidence:.0%}" if res else ""
-        return f"   {entry['label']}{conf}" + (f", réglage {manual:+d} ms" if manual else "")
+        conf = f", {tr('confidence')} {res.confidence:.0%}" if res else ""
+        return f"   {entry['label']}{conf}" + (f", {tr('fine')} {manual:+d} ms" if manual else "")
 
     def has_job(self, _item=None):
         job = addon.current_job()
@@ -112,8 +167,7 @@ class Tray:
             if job:
                 new = 0 if delta == 0 else job.manual_ms.get(lang, 0) + delta
                 job.set_manual(lang, new)
-                self.icon.notify("Re-sélectionne la piste Smart Sync dans Stremio pour appliquer.",
-                                 f"Réglage fin : {new:+d} ms")
+                self.icon.notify(tr("reselect"), f"{tr('fine')}: {new:+d} ms")
         return action
 
     def resync(self, _icon, _item):
@@ -121,15 +175,21 @@ class Tray:
         if job:
             job.restart()
 
-    def set_language(self, code):
+    def set_subtitle_language(self, code):
         def action(_icon, _item):
             cfg = addon.settings()
             cfg["languages"] = [code]
             addon.save_settings(cfg)
         return action
 
-    def is_language(self, code):
-        return lambda _item: addon.settings()["languages"][0] == code
+    def set_ui_language(self, code):
+        def action(_icon, _item):
+            cfg = addon.settings()
+            cfg["ui_language"] = code
+            addon.save_settings(cfg)
+            self.icon.menu = self.menu()  # rebuild with the new language
+            self.icon.update_menu()
+        return action
 
     def toggle_always_on(self, _icon, _item):
         self.always_on = not self.always_on
@@ -137,8 +197,9 @@ class Tray:
         cfg["always_on"] = self.always_on
         addon.save_settings(cfg)
 
-    # Démarrage avec Windows (clé « Run » de l'utilisateur, sans droits admin)
-    def autostart_enabled(self, _item=None):
+    # Start with Windows (user "Run" key, no admin rights needed)
+    @staticmethod
+    def autostart_enabled(_item=None):
         try:
             import winreg
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
@@ -158,8 +219,7 @@ class Tray:
     def copy_url(self, _icon, _item):
         url = f"http://127.0.0.1:{addon.PORT}/manifest.json"
         subprocess.run("clip", input=url, text=True, shell=True, creationflags=0x08000000)
-        self.icon.notify("Dans Stremio : Extensions › barre de recherche › Ctrl+V › Installer.",
-                         "Adresse de l'add-on copiée")
+        self.icon.notify(tr("copied_body"), tr("copied_title"))
 
     def open_logs(self, _icon, _item):
         os.makedirs(addon.DATA_DIR, exist_ok=True)
@@ -176,20 +236,27 @@ class Tray:
             M(self.status_text, None, enabled=False),
             M(self.result_text, None, enabled=False),
             S,
-            M("Réglage fin +100 ms", self.nudge(100), enabled=self.has_job),
-            M("Réglage fin −100 ms", self.nudge(-100), enabled=self.has_job),
-            M("Remettre le réglage à zéro", self.nudge(0), enabled=self.has_job),
-            M("Relancer la synchro", self.resync, enabled=self.has_job),
+            M(tr("plus"), self.nudge(100), enabled=self.has_job),
+            M(tr("minus"), self.nudge(-100), enabled=self.has_job),
+            M(tr("reset"), self.nudge(0), enabled=self.has_job),
+            M(tr("resync"), self.resync, enabled=self.has_job),
             S,
-            M("Langue", pystray.Menu(*[
-                M(name, self.set_language(code), checked=self.is_language(code), radio=True)
-                for code, name in LANGUAGES])),
-            M("Démarrer avec Windows", self.toggle_autostart, checked=self.autostart_enabled),
-            M("Actif même sans Stremio", self.toggle_always_on, checked=lambda _i: self.always_on),
+            M(tr("subs"), pystray.Menu(*[
+                M(name, self.set_subtitle_language(code), radio=True,
+                  checked=lambda _i, c=code: addon.settings()["languages"][0] == c)
+                for code, name in SUBTITLE_LANGUAGES])),
+            M(tr("ui"), pystray.Menu(
+                M(tr("system"), self.set_ui_language(None), radio=True,
+                  checked=lambda _i: not addon.settings().get("ui_language")),
+                *[M(name, self.set_ui_language(code), radio=True,
+                    checked=lambda _i, c=code: addon.settings().get("ui_language") == c)
+                  for code, name in UI_LANGUAGES])),
+            M(tr("autostart"), self.toggle_autostart, checked=self.autostart_enabled),
+            M(tr("always"), self.toggle_always_on, checked=lambda _i: self.always_on),
             S,
-            M("Copier l'adresse de l'add-on", self.copy_url),
-            M("Ouvrir le dossier du journal", self.open_logs),
-            M("Quitter", self.quit),
+            M(tr("copy"), self.copy_url),
+            M(tr("logs"), self.open_logs),
+            M(tr("quit"), self.quit),
         )
 
     def run(self):
@@ -198,15 +265,16 @@ class Tray:
 
 
 def selftest():
-    """Vérifie que l'exe compilé contient tout : FFmpeg, moteur, add-on qui répond."""
+    """Checks the built exe contains everything: FFmpeg, the engine, an add-on that answers."""
     import json
     import urllib.request
     from smartsync import align, media, speech, subtitles  # noqa: F401
-    out = [f"ffmpeg : {media.tool('ffmpeg')}", f"ffprobe : {media.tool('ffprobe')}"]
+    out = [f"ffmpeg: {media.tool('ffmpeg')}", f"ffprobe: {media.tool('ffprobe')}",
+           f"interface language: {i18n.language()}"]
     server = addon.make_server()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with urllib.request.urlopen(f"http://127.0.0.1:{addon.PORT}/manifest.json", timeout=5) as r:
-        out.append("manifeste : " + json.load(r)["name"])
+        out.append("manifest: " + json.load(r)["name"])
     server.shutdown()
     Image.open(os.path.join(BASE, "icon-1024.png"))
     with open(os.path.join(os.path.dirname(sys.executable), "selftest.txt"), "w", encoding="utf-8") as f:

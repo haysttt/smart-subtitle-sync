@@ -6,6 +6,7 @@ struct MenuView: View {
     @State private var showHistory = false
     @State private var showPreview = false
     @State private var showInstallHelp = false
+    @AppStorage("uiLanguage") private var uiLanguage = ""
 
     private var lang: String { c.status?.languages.first ?? "fra" }
 
@@ -26,7 +27,7 @@ struct MenuView: View {
         .frame(width: 340)
     }
 
-    // MARK: En-tête
+    // MARK: Header
 
     private var header: some View {
         HStack(spacing: 10) {
@@ -41,43 +42,43 @@ struct MenuView: View {
             Circle()
                 .fill(c.engineRunning ? Color.green : Color.secondary.opacity(0.4))
                 .frame(width: 9, height: 9)
-                .help(c.engineRunning ? "Smart Sync est actif" : "Smart Sync est en veille")
+                .help(c.engineRunning ? L("Smart Sync is active") : L("Smart Sync is idle"))
         }
     }
 
     private var headerSubtitle: String {
-        if !c.engineRunning { return c.stremioRunning ? "Démarrage…" : "En veille · Stremio fermé" }
-        if c.status?.streaming_server == false { return "Actif · serveur de Stremio injoignable" }
-        return "Actif · Stremio ouvert"
+        if !c.engineRunning { return c.stremioRunning ? L("Starting…") : L("Idle · Stremio closed") }
+        if c.status?.streaming_server == false { return L("Active · Stremio's server unreachable") }
+        return L("Active · Stremio open")
     }
 
-    // MARK: États
+    // MARK: States
 
     private var sleepingCard: some View {
         Card {
-            Text("Ouvre Stremio : Smart Sync démarre tout seul et s'arrête quand tu le fermes.")
+            Text(L("Open Stremio: Smart Sync starts by itself and stops when you quit it."))
                 .font(.callout).foregroundStyle(.secondary)
-            Button("Ouvrir Stremio") { c.openStremio() }
+            Button(L("Open Stremio")) { c.openStremio() }
                 .buttonStyle(.borderedProminent)
         }
     }
 
     private var waitingCard: some View {
         Card {
-            Label("Lance un épisode dans Stremio", systemImage: "play.circle")
+            Label(L("Start an episode in Stremio"), systemImage: "play.circle")
                 .font(.callout.weight(.medium))
-            Text("Choisis ensuite la piste « Smart Sync » dans les sous-titres.")
+            Text(L("Then pick the “Smart Sync” track in the subtitles."))
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
             Button {
                 c.copyAddonURL()
                 showInstallHelp = true
             } label: {
-                Label("Première fois ? Installer l'add-on", systemImage: "plus.circle")
+                Label(L("First time? Install the add-on"), systemImage: "plus.circle")
             }
             .buttonStyle(.link)
             if showInstallHelp {
-                Text("Adresse copiée. Dans Stremio : Extensions › barre de recherche › Cmd+V › Installer.")
+                Text(L("Address copied. In Stremio: Add-ons › search bar › ⌘V › Install."))
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -107,7 +108,7 @@ struct MenuView: View {
                 Divider()
                 offsetRow(t)
                 if !t.preview.isEmpty {
-                    DisclosureGroup("Aperçu", isExpanded: $showPreview) {
+                    DisclosureGroup(L("Preview"), isExpanded: $showPreview) {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(t.preview) { line in
                                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -124,7 +125,7 @@ struct MenuView: View {
                 Button {
                     Task { await c.resync() }
                 } label: {
-                    Label("Relancer la synchro", systemImage: "arrow.triangle.2.circlepath")
+                    Label(L("Re-sync"), systemImage: "arrow.triangle.2.circlepath")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -135,10 +136,10 @@ struct MenuView: View {
     private func resultRow(_ t: Track) -> some View {
         let (title, icon, color): (String, String, Color) = {
             switch t.kind {
-            case "déjà calé": return ("Déjà synchronisé", "checkmark.seal.fill", .green)
-            case "A": return ("Décalage corrigé", "checkmark.circle.fill", .green)
-            case "B": return ("Cadence corrigée", "checkmark.circle.fill", .green)
-            default: return ("Non recalé", "exclamationmark.triangle.fill", .orange)
+            case "synced": return (L("Already in sync"), "checkmark.seal.fill", .green)
+            case "A": return (L("Offset fixed"), "checkmark.circle.fill", .green)
+            case "B": return (L("Frame rate fixed"), "checkmark.circle.fill", .green)
+            default: return (L("Not re-timed"), "exclamationmark.triangle.fill", .orange)
             }
         }()
         return VStack(alignment: .leading, spacing: 4) {
@@ -146,7 +147,7 @@ struct MenuView: View {
             Text(t.label).font(.caption).foregroundStyle(.secondary)
             if t.kind != nil {
                 ProgressView(value: t.confidence) {
-                    Text("Confiance \(Int(t.confidence * 100)) %").font(.caption2).foregroundStyle(.secondary)
+                    Text("\(L("Confidence")) \(Int(t.confidence * 100)) %").font(.caption2).foregroundStyle(.secondary)
                 }
                 .tint(color)
             }
@@ -156,7 +157,7 @@ struct MenuView: View {
     private func offsetRow(_ t: Track) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Réglage fin").font(.caption)
+                Text(L("Fine-tune")).font(.caption)
                 Spacer()
                 Button { Task { await c.setOffset(t.manual_ms - 100, lang: lang) } } label: {
                     Image(systemName: "minus")
@@ -171,41 +172,51 @@ struct MenuView: View {
                     Button { Task { await c.setOffset(0, lang: lang) } } label: {
                         Image(systemName: "arrow.uturn.backward")
                     }
-                    .help("Remettre à zéro")
+                    .help(L("Reset"))
                 }
             }
             .buttonStyle(.borderless)
             if t.manual_ms != 0 {
-                Text("Re-sélectionne la piste Smart Sync dans Stremio pour appliquer.")
+                Text(L("Re-select the Smart Sync track in Stremio to apply."))
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }
     }
 
-    // MARK: Réglages
+    // MARK: Settings
 
     private var settingsCard: some View {
         Card {
-            Picker("Langue", selection: Binding(
+            Picker(L("Subtitles"), selection: Binding(
                 get: { lang },
                 set: { code in Task { await c.setLanguage(code) } }
             )) {
                 ForEach(EngineController.languages, id: \.code) { Text($0.name).tag($0.code) }
             }
             .disabled(!c.engineRunning)
-            Toggle("Ouvrir à la connexion", isOn: Binding(
+            Picker(L("Interface"), selection: Binding(
+                get: { uiLanguage },
+                set: { code in
+                    uiLanguage = code
+                    Task { await c.setInterfaceLanguage() }
+                }
+            )) {
+                Text(L("System")).tag("")
+                ForEach(L10n.names, id: \.code) { Text($0.name).tag($0.code) }
+            }
+            Toggle(L("Launch at login"), isOn: Binding(
                 get: { c.launchAtLogin },
                 set: { c.toggleLaunchAtLogin($0) }
             ))
-            Toggle("Actif seulement quand Stremio est ouvert", isOn: $c.onlyWithStremio)
-            DisclosureGroup("Historique", isExpanded: $showHistory) {
+            Toggle(L("Only active while Stremio is open"), isOn: $c.onlyWithStremio)
+            DisclosureGroup(L("History"), isExpanded: $showHistory) {
                 if c.history.isEmpty {
-                    Text("Aucune correction pour l'instant.").font(.caption).foregroundStyle(.secondary)
+                    Text(L("No corrections yet.")).font(.caption).foregroundStyle(.secondary)
                 } else {
                     VStack(alignment: .leading, spacing: 5) {
                         ForEach(c.history.prefix(8)) { item in
                             HStack {
-                                Text(cleanTitle(item.fichier ?? item.media)).font(.caption).lineLimit(1)
+                                Text(cleanTitle(item.file ?? item.media)).font(.caption).lineLimit(1)
                                 Spacer()
                                 Text(historyLabel(item)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             }
@@ -225,19 +236,19 @@ struct MenuView: View {
 
     private var footer: some View {
         HStack {
-            Button("Adresse de l'add-on") { c.copyAddonURL() }
+            Button(L("Add-on address")) { c.copyAddonURL() }
                 .help(EngineController.manifestURL)
-            Button("Journal") { c.openLogFolder() }
+            Button(L("Log")) { c.openLogFolder() }
             Spacer()
             Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                 .foregroundStyle(.tertiary)
-            Button("Quitter") { NSApp.terminate(nil) }
+            Button(L("Quit")) { NSApp.terminate(nil) }
         }
         .buttonStyle(.borderless)
         .font(.caption)
     }
 
-    // MARK: Utilitaires
+    // MARK: Helpers
 
     private func cleanTitle(_ s: String) -> String {
         var t = s
@@ -255,15 +266,15 @@ struct MenuView: View {
     }
 
     private func historyLabel(_ i: HistoryItem) -> String {
-        switch i.type {
-        case "déjà calé": return "déjà calé"
-        case "B": return String(format: "%+.1f s · cadence", i.decalage_s)
-        default: return String(format: "%+.1f s", i.decalage_s)
+        switch i.kind {
+        case "synced": return L("already in sync")
+        case "B": return String(format: "%+.1f s · ", i.offset_s) + L("frame rate")
+        default: return String(format: "%+.1f s", i.offset_s)
         }
     }
 }
 
-/// Carte en verre dépoli, style macOS.
+/// Frosted-glass card, macOS style.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
 

@@ -29,10 +29,10 @@ else
   echo "▸ Création de la Release $TAG"
   "$GH" release create "$TAG" "$ZIP" --repo "$REPO" --target main \
     --title "Smart Subtitle Sync $VERSION" \
-    --notes "**Mac** (Apple Silicon) : ouvre le .dmg et glisse l'app dans Applications.
-**Windows** : lance le Setup.exe (il arrive quelques minutes après, compilé par GitHub).
+    --notes "**macOS** (Apple Silicon): open the .dmg and drag the app to Applications.
+**Windows** 10/11: run the Setup.exe (it appears a few minutes after the release, built by GitHub).
 
-Installation : voir le [README](https://github.com/$REPO#install) / [en français](https://github.com/$REPO/blob/main/README.fr.md)." \
+Step-by-step install: [README](https://github.com/$REPO#install-on-macos) · [Français](https://github.com/$REPO/blob/main/README.fr.md)" \
     || { pause; exit 1; }
 fi
 echo
