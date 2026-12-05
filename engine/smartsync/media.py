@@ -8,6 +8,7 @@ ce qui permet de lire un passage sans télécharger tout le fichier).
 import json
 import os
 import shutil
+import sys
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
@@ -15,9 +16,13 @@ import numpy as np
 
 SAMPLE_RATE = 16000
 
+# Sous Windows, chaque appel à FFmpeg ouvrirait une fenêtre noire : on la masque.
+NO_WINDOW = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+
 
 def tool(name):
-    for candidate in (shutil.which(name), f"/opt/homebrew/bin/{name}", f"/usr/local/bin/{name}"):
+    for candidate in (shutil.which(name), f"/opt/homebrew/bin/{name}", f"/usr/local/bin/{name}",
+                      shutil.which(name + ".exe")):
         if candidate and os.path.exists(candidate):
             return candidate
     raise RuntimeError(f"{name} introuvable : installe FFmpeg (brew install ffmpeg)")
@@ -29,7 +34,7 @@ def probe(media):
         [tool("ffprobe"), "-v", "error", "-show_entries",
          "format=duration:stream=index,codec_type,codec_name:stream_tags=language,title",
          "-of", "json", media],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True, text=True, timeout=120, **NO_WINDOW,
     )
     info = json.loads(out.stdout or "{}")
     duration = float(info.get("format", {}).get("duration", 0))
@@ -53,7 +58,7 @@ def read_audio(media, start, length):
         [tool("ffmpeg"), "-v", "error", "-ss", f"{max(0.0, start):.3f}", "-i", media,
          "-t", f"{length:.3f}", "-vn", "-sn", "-dn", "-ac", "1", "-ar", str(SAMPLE_RATE),
          "-f", "s16le", "-"],
-        capture_output=True, timeout=300,
+        capture_output=True, timeout=300, **NO_WINDOW,
     )
     return np.frombuffer(proc.stdout, dtype=np.int16)
 
@@ -73,6 +78,6 @@ def extract_subtitle(media, stream_index, out_path):
     subprocess.run(
         [tool("ffmpeg"), "-v", "error", "-y", "-i", media, "-map", f"0:{stream_index}",
          "-c:s", "srt", out_path],
-        check=True, capture_output=True, timeout=3600,
+        check=True, capture_output=True, timeout=3600, **NO_WINDOW,
     )
     return out_path

@@ -15,6 +15,7 @@ import gzip
 import hashlib
 import json
 import os
+import sys
 import threading
 import time
 import traceback
@@ -28,7 +29,12 @@ from . import __version__, align, media, pipeline, subtitles
 
 PORT = 47810
 OPENSUBTITLES = "https://opensubtitles-v3.strem.io"
-DATA_DIR = os.path.expanduser("~/Library/Application Support/SmartSubtitleSync")
+if sys.platform == "win32":
+    DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "SmartSubtitleSync")
+elif sys.platform == "darwin":
+    DATA_DIR = os.path.expanduser("~/Library/Application Support/SmartSubtitleSync")
+else:
+    DATA_DIR = os.path.expanduser("~/.local/share/SmartSubtitleSync")
 SETTINGS_PATH = os.path.join(DATA_DIR, "settings.json")
 DEFAULT_SETTINGS = {"languages": ["fra"], "max_candidates": 8, "wait_seconds": 20}
 LANG_ALIASES = {"fra": {"fra", "fre", "fr"}, "eng": {"eng", "en"}, "spa": {"spa", "es"},
@@ -76,6 +82,16 @@ try:
     SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 except ImportError:
     SSL_CONTEXT = None
+
+
+def save_settings(cfg):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+
+
+def current_job():
+    return max(jobs.values(), key=lambda j: j.started, default=None)
 
 
 def http_get(url, timeout=15):
@@ -345,8 +361,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg = settings()
             if isinstance(body.get("languages"), list) and body["languages"]:
                 cfg["languages"] = [str(x) for x in body["languages"]][:4]
-            with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
-                json.dump(cfg, f, indent=2)
+            save_settings(cfg)
             return self.send(200, json.dumps(cfg), "application/json")
         self.send(404, json.dumps({"ok": False}), "application/json")
 
@@ -425,9 +440,15 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(200, "\n".join(lines), "text/plain; charset=utf-8")
 
 
-def serve():
+def make_server():
     cfg = settings()
     log(f"Smart Sync {__version__} prêt — langues : {', '.join(cfg['languages'])}")
     log(f"Adresse de l'add-on : http://127.0.0.1:{PORT}/manifest.json")
     log(f"Réglages : {SETTINGS_PATH}")
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server.daemon_threads = True
+    return server
+
+
+def serve():
+    make_server().serve_forever()
