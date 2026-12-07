@@ -27,6 +27,7 @@ struct MenuView: View {
         }
         .padding(16)
         .frame(width: 340)
+        .onAppear { Task { await updater.checkIfStale() } }
     }
 
     // MARK: Header

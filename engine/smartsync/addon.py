@@ -203,9 +203,15 @@ class Job:
                 except Exception as e:
                     log(f"[{self.media_id}] candidate {sub_id} unreadable: {e}")
                     continue
-                sdh = subtitles.sdh_ratio(subs)
-                if cfg.get("remove_sdh", True):
-                    subs = subtitles.strip_sdh(subs)
+                sdh = 0.0
+                try:
+                    sdh = subtitles.sdh_ratio(subs)
+                    if cfg.get("remove_sdh", True):
+                        cleaned = subtitles.strip_sdh(subs)
+                        if len(cleaned) >= 0.3 * len(subs):  # never strip a file down to almost nothing
+                            subs = cleaned
+                except Exception as e:
+                    log(f"[{self.media_id}] candidate {sub_id}: cleaning skipped ({e})")
                 parsed[lang].append((sub_id, subs, sdh))
             if cfg.get("remove_sdh", True):
                 parsed[lang].sort(key=lambda c: c[2] > 0.1)  # stable: keeps OpenSubtitles' order otherwise

@@ -307,8 +307,9 @@ class Tray:
             setup = next((a["browser_download_url"] for a in rel.get("assets", [])
                           if a["name"].endswith("-Windows-Setup.exe")), None)
             if setup and version_tuple(latest) > version_tuple(__version__):
+                if not self.update or self.update[0] != latest:  # notify once per version
+                    self.icon.notify(tr("update", v=latest), APP_NAME)
                 self.update = (latest, setup)
-                self.icon.notify(tr("update", v=latest), APP_NAME)
             elif notify:
                 self.icon.notify(tr("uptodate"), APP_NAME)
         except Exception as e:
@@ -319,7 +320,7 @@ class Tray:
         time.sleep(10)
         while True:
             self.check_update()
-            time.sleep(6 * 3600)
+            time.sleep(3600)  # every hour
 
     def install_update(self, _icon, _item):
         if not self.update or self.updating:

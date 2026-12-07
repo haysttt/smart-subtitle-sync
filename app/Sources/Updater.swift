@@ -13,6 +13,7 @@ final class Updater: ObservableObject {
     @Published var state: State = .idle
     private var dmgURL: URL?
     private var timer: Timer?
+    private var lastCheck = Date.distantPast
 
     var current: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -20,15 +21,21 @@ final class Updater: ObservableObject {
 
     init() {
         Task { await check(quiet: true) }
-        // Check again once a day while the app stays open.
-        timer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
+        // Check again every hour while the app stays open.
+        timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.check(quiet: true) }
         }
+    }
+
+    /// Called each time the menu opens: checks again if the last check is over 5 minutes old.
+    func checkIfStale() async {
+        if Date().timeIntervalSince(lastCheck) > 300 { await check(quiet: true) }
     }
 
     func check(quiet: Bool = false) async {
         if case .downloading = state { return }
         if case .installing = state { return }
+        lastCheck = Date()
         if !quiet { state = .checking }
         do {
             var req = URLRequest(url: URL(string: "https://api.github.com/repos/\(Self.repo)/releases/latest")!)
@@ -48,6 +55,8 @@ final class Updater: ObservableObject {
                 state = quiet ? .idle : .upToDate
             }
         } catch {
+            // A quiet check that fails (no network) keeps showing an update already found.
+            if quiet, case .available = state { return }
             state = quiet ? .idle : .failed
         }
     }
