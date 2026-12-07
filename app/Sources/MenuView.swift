@@ -235,6 +235,12 @@ struct MenuView: View {
                 ForEach(EngineController.languages, id: \.code) { Text($0.name).tag($0.code) }
             }
             .disabled(!c.engineRunning)
+            Toggle(L("Hide sound descriptions"), isOn: Binding(
+                get: { c.status?.remove_sdh ?? true },
+                set: { on in Task { await c.setRemoveSDH(on) } }
+            ))
+            .disabled(!c.engineRunning)
+            .help(L("Removes [dog barking], ♪ music ♪ and speaker names from hearing-impaired subtitles. Applies from the next episode."))
             Picker(L("Interface"), selection: Binding(
                 get: { uiLanguage },
                 set: { code in

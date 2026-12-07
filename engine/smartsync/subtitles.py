@@ -34,3 +34,63 @@ def apply(subs, scale, offset):
         line.start = max(0, int(round(line.start * scale + offset * 1000)))
         line.end = max(line.start + 1, int(round(line.end * scale + offset * 1000)))
     return fixed
+
+
+# ----------------------------------------------------------------- SDH / hearing-impaired
+
+import re  # noqa: E402
+
+_BRACKETS = re.compile(r"\[[^\]]*\]|\([^)]*\)|\{\*[^}]*\}|（[^）]*）")
+_MUSIC = re.compile(r"[♪♫#]+[^♪♫#\n]*[♪♫#]*|[♪♫]")
+# "JOHN:", "MAN 2:", "NARRATOR (V.O.):" at the start of a line, uppercase only
+_SPEAKER = re.compile(r"^(\s*-?\s*)[A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ0-9 .'’-]{1,30}:\s+", re.M)
+_TAGS = re.compile(r"\{[^}]*\}")
+
+
+def _sdh_parts(text):
+    """How much of a line is sound description (0 to 1), from its plain text."""
+    plain = _TAGS.sub("", text).replace("\\N", "\n").strip()
+    if not plain:
+        return 0.0
+    removed = _MUSIC.sub("", _BRACKETS.sub("", plain))
+    removed = _SPEAKER.sub(r"\1", removed)
+    kept = re.sub(r"[\s\-–—:.,!?…]", "", removed)
+    total = re.sub(r"[\s\-–—:.,!?…]", "", plain)
+    return 1 - len(kept) / len(total) if total else 0.0
+
+
+def sdh_ratio(subs):
+    """Share of lines that contain sound descriptions: ~0 for normal subtitles,
+    often 0.2 or more for hearing-impaired (SDH) ones."""
+    lines = [line for line in subs if not line.is_comment and line.plaintext.strip()]
+    if not lines:
+        return 0.0
+    return sum(1 for line in lines if _sdh_parts(line.text) > 0.05) / len(lines)
+
+
+def strip_sdh(subs):
+    """Copy without sound descriptions: [dog barking], (music fades), ♪ lyrics ♪,
+    and speaker labels like "JOHN:". Lines left empty are removed."""
+    clean = copy.deepcopy(subs)
+    kept = []
+    for line in clean:
+        if line.is_comment:
+            continue
+        rows = []
+        for row in line.text.split("\\N"):
+            row = _BRACKETS.sub("", row)
+            row = _MUSIC.sub("", row)
+            row = _SPEAKER.sub(r"\1", row)
+            row = re.sub(r"\s{2,}", " ", row).strip()
+            row = re.sub(r"\s+([.,…])", r"\1", row)
+            if re.fullmatch(r"[-–—\s.,:;!?…]*", _TAGS.sub("", row)):
+                continue  # nothing left but punctuation or tags
+            rows.append(row)
+        if rows:
+            # a lone "- " left at the start of a single remaining row is noise
+            if len(rows) == 1:
+                rows[0] = re.sub(r"^(\{[^}]*\})*\s*[-–—]\s*", lambda m: m.group(1) or "", rows[0])
+            line.text = "\\N".join(rows)
+            kept.append(line)
+    clean.events = kept
+    return clean

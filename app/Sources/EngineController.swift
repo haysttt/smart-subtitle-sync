@@ -35,6 +35,7 @@ struct EngineStatus: Decodable {
     let version: String
     let streaming_server: Bool
     let languages: [String]
+    let remove_sdh: Bool?
     let current: CurrentJob?
 }
 
@@ -208,6 +209,11 @@ final class EngineController: ObservableObject {
 
     func setLanguage(_ code: String) async {
         _ = try? await post("settings", ["languages": [code]])
+        await refresh()
+    }
+
+    func setRemoveSDH(_ on: Bool) async {
+        _ = try? await post("settings", ["remove_sdh": on])
         await refresh()
     }
 

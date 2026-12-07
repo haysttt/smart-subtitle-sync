@@ -54,6 +54,7 @@ def default_settings():
         "max_candidates": 8,
         "wait_seconds": 20,
         "always_on": False,
+        "remove_sdh": True,       # remove [sound descriptions], ♪ lyrics ♪ and SPEAKER: labels
     }
 
 
@@ -191,10 +192,28 @@ class Job:
             for lang, subs_list in candidates.items():
                 texts[lang] = [x for x in pool.map(download, subs_list) if x]
 
-        # Immediate fallback: the first candidate as-is.
+        # Parse every candidate once. Without sound descriptions when asked (the default):
+        # hearing-impaired files are cleaned, and normal files are preferred.
+        parsed = {}
         for lang, lst in texts.items():
+            parsed[lang] = []
+            for sub_id, text in lst:
+                try:
+                    subs = subtitles.load(text, is_text=True)
+                except Exception as e:
+                    log(f"[{self.media_id}] candidate {sub_id} unreadable: {e}")
+                    continue
+                sdh = subtitles.sdh_ratio(subs)
+                if cfg.get("remove_sdh", True):
+                    subs = subtitles.strip_sdh(subs)
+                parsed[lang].append((sub_id, subs, sdh))
+            if cfg.get("remove_sdh", True):
+                parsed[lang].sort(key=lambda c: c[2] > 0.1)  # stable: keeps OpenSubtitles' order otherwise
+
+        # Immediate fallback: the first candidate.
+        for lang, lst in parsed.items():
             if lst:
-                first = subtitles.load(lst[0][1], is_text=True)
+                first = lst[0][1]
                 self.base[lang] = (first, first)
                 self.results[lang] = {"srt": first.to_string("srt"), "label": Text("label_pending"), "result": None}
         log(f"[{self.media_id}] subtitles ready after {time.time() - self.started:.1f} s, listening…")
@@ -212,20 +231,19 @@ class Job:
 
         # 2. Re-time every candidate, keep the best.
         self.status = Text("status_syncing")
-        for lang, lst in texts.items():
+        for lang, lst in parsed.items():
             best = None
-            for sub_id, text in lst:
+            for sub_id, subs, sdh in lst:
                 try:
-                    subs = subtitles.load(text, is_text=True)
                     res = align.estimate(windows, subtitles.dialogue_events(subs))
                 except Exception as e:
-                    log(f"[{self.media_id}] candidate {sub_id} unreadable: {e}")
+                    log(f"[{self.media_id}] candidate {sub_id} failed: {e}")
                     continue
-                log(f"[{self.media_id}] candidate {sub_id} → {res.kind} ({res.message}) "
-                    f"confidence {res.confidence:.0%}")
+                log(f"[{self.media_id}] candidate {sub_id} (sound descriptions {sdh:.0%}) → {res.kind} "
+                    f"({res.message}) confidence {res.confidence:.0%}")
                 if res.kind not in ("A", "B", "synced"):
                     continue
-                score = (res.confidence, res.kind == "synced")
+                score = (sdh <= 0.1, res.confidence, res.kind == "synced")
                 if best is None or score > best[0]:
                     best = (score, sub_id, subs, res)
                 if res.kind == "synced" and res.confidence >= 0.9:
@@ -390,6 +408,8 @@ class Handler(BaseHTTPRequestHandler):
             cfg = settings()
             if isinstance(body.get("languages"), list) and body["languages"]:
                 cfg["languages"] = [str(x) for x in body["languages"]][:4]
+            if "remove_sdh" in body:
+                cfg["remove_sdh"] = bool(body["remove_sdh"])
             if "ui_language" in body:
                 cfg["ui_language"] = body["ui_language"] if body["ui_language"] in i18n.SUPPORTED else None
             save_settings(cfg)
@@ -404,7 +424,8 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             streaming = False
         data = {"version": __version__, "streaming_server": streaming,
-                "languages": settings()["languages"], "current": current.summary() if current else None}
+                "languages": settings()["languages"], "remove_sdh": settings().get("remove_sdh", True),
+                "current": current.summary() if current else None}
         return self.send(200, json.dumps(data, ensure_ascii=False), "application/json")
 
     def api_history(self):

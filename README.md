@@ -31,6 +31,7 @@ Smart Subtitle Sync does it for you. Start an episode: it listens to a few short
 - **Runs on your computer.** No account, no API key, nothing uploaded.
 - **Works in the background.** It wakes up when Stremio opens and goes to sleep when you close it.
 - **Any language.** It compares *when* people speak, not *what* they say, so French subtitles on an English show work fine.
+- **No sound descriptions.** Hearing-impaired subtitles are cleaned up: *[dog barking]*, *♪ music ♪* and *SPEAKER:* labels are removed, and normal subtitles are preferred (can be turned off in the menu).
 - **Interface** in English, French, Spanish, German, Italian and Portuguese (follows your system).
 - **Subtitles** in English, French, Spanish, Portuguese (PT and BR), German, Italian, Dutch, Polish, Turkish, Russian and Arabic.
 

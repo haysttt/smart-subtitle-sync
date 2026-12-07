@@ -71,6 +71,8 @@ enum L10n {
         "Checking…": ["fr": "Vérification…", "es": "Comprobando…", "de": "Wird geprüft…", "it": "Verifica…", "pt": "A verificar…"],
         "Up to date": ["fr": "À jour", "es": "Actualizado", "de": "Aktuell", "it": "Aggiornato", "pt": "Atualizado"],
         "Update check failed": ["fr": "Vérification impossible", "es": "No se pudo comprobar", "de": "Prüfung fehlgeschlagen", "it": "Verifica non riuscita", "pt": "Não foi possível verificar"],
+        "Hide sound descriptions": ["fr": "Masquer les descriptions de bruits", "es": "Ocultar descripciones de sonidos", "de": "Geräuschbeschreibungen ausblenden", "it": "Nascondi le descrizioni dei suoni", "pt": "Ocultar descrições de sons"],
+        "Removes [dog barking], ♪ music ♪ and speaker names from hearing-impaired subtitles. Applies from the next episode.": ["fr": "Retire [chien qui aboie], ♪ musique ♪ et les noms des personnages des sous-titres pour malentendants. S'applique à partir du prochain épisode.", "es": "Quita [perro ladrando], ♪ música ♪ y los nombres de los personajes de los subtítulos para sordos. Se aplica desde el próximo episodio.", "de": "Entfernt [Hund bellt], ♪ Musik ♪ und Sprechernamen aus Untertiteln für Hörgeschädigte. Gilt ab der nächsten Episode.", "it": "Rimuove [cane che abbaia], ♪ musica ♪ e i nomi dei personaggi dai sottotitoli per non udenti. Vale dal prossimo episodio.", "pt": "Remove [cão a ladrar], ♪ música ♪ e os nomes das personagens das legendas para surdos. Aplica-se a partir do próximo episódio."],
         "Done": ["fr": "OK", "es": "Listo", "de": "Fertig", "it": "Fatto", "pt": "Concluído"],
     ]
 }

@@ -95,6 +95,9 @@ TEXT = {
                       "de": "Das Update ist fehlgeschlagen. Lade es von GitHub herunter.",
                       "it": "L'aggiornamento non è riuscito. Scaricalo da GitHub.",
                       "pt": "A atualização falhou. Transfere-a do GitHub."},
+    "sdh": {"en": "Hide sound descriptions ([dog barking], ♪)", "fr": "Masquer les descriptions de bruits ([chien qui aboie], ♪)",
+            "es": "Ocultar descripciones de sonidos ([perro ladrando], ♪)", "de": "Geräuschbeschreibungen ausblenden ([Hund bellt], ♪)",
+            "it": "Nascondi le descrizioni dei suoni ([cane che abbaia], ♪)", "pt": "Ocultar descrições de sons ([cão a ladrar], ♪)"},
     "quit": {"en": "Quit", "fr": "Quitter", "es": "Salir", "de": "Beenden", "it": "Esci", "pt": "Sair"},
 }
 
@@ -215,6 +218,11 @@ class Tray:
             self.icon.update_menu()
         return action
 
+    def toggle_sdh(self, _icon, _item):
+        cfg = addon.settings()
+        cfg["remove_sdh"] = not cfg.get("remove_sdh", True)
+        addon.save_settings(cfg)
+
     def toggle_always_on(self, _icon, _item):
         self.always_on = not self.always_on
         cfg = addon.settings()
@@ -269,6 +277,7 @@ class Tray:
                 M(name, self.set_subtitle_language(code), radio=True,
                   checked=lambda _i, c=code: addon.settings()["languages"][0] == c)
                 for code, name in SUBTITLE_LANGUAGES])),
+            M(tr("sdh"), self.toggle_sdh, checked=lambda _i: addon.settings().get("remove_sdh", True)),
             M(tr("ui"), pystray.Menu(
                 M(tr("system"), self.set_ui_language(None), radio=True,
                   checked=lambda _i: not addon.settings().get("ui_language")),
