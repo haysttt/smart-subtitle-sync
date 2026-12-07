@@ -36,13 +36,19 @@ MIN_SHARPNESS = 0.15  # peak sharp enough to be trusted (the real safeguard: agr
 class Result:
     kind: str                 # "A", "B", "C", "synced" or "insufficient"
     scale: float = 1.0
-    offset: float = 0.0       # secondes
+    offset: float = 0.0       # seconds
     ratio_name: str = "none"
     confidence: float = 0.0   # 0 to 1
-    usable: int = 0           # passages exploitables
-    agreeing: int = 0         # passages d'accord avec la correction retenue
+    usable: int = 0           # usable slices
+    agreeing: int = 0         # slices that agree with the chosen correction
     message: str = ""
     windows: list = field(default_factory=list)
+    # Case C fixed piece by piece: [(start in stretched subtitle time, offset), ...]
+    segments: list = field(default_factory=list)
+
+    @property
+    def fixed(self):
+        return self.kind in ("A", "B", "synced") or (self.kind == "C" and bool(self.segments))
 
 
 def _xcorr(u, v):
@@ -110,6 +116,55 @@ def _refine(group):
     return max(total, key=total.get) * FRAME
 
 
+def _runs(measures):
+    """Groups slices, in time order, into runs that share the same offset.
+    Lone slices that agree with nobody are treated as noise and dropped."""
+    good = sorted((m for m in measures if m["sharpness"] >= MIN_SHARPNESS), key=lambda m: m["t"])
+    runs = []
+    for m in good:
+        if runs and abs(m["offset"] - np.median([x["offset"] for x in runs[-1]])) < AGREE:
+            runs[-1].append(m)
+        else:
+            runs.append([m])
+    runs = [r for r in runs if len(r) >= 2 or r[0]["sharpness"] >= 1.0]
+    merged = []
+    for r in runs:  # neighbours that agree again once the noise is gone
+        if merged and abs(np.median([x["offset"] for x in r])
+                          - np.median([x["offset"] for x in merged[-1]])) < AGREE:
+            merged[-1].extend(r)
+        else:
+            merged.append(r)
+    return merged
+
+
+def _piecewise(measures, events, scale, length):
+    """Case C: the subtitle was made for another release (scenes added or cut).
+    Finds the offset of each part and where it changes. Returns (segments, slices used)
+    or (None, 0) when the slices don't tell a clear story."""
+    runs = _runs(measures)
+    if len(runs) < 2:
+        return None, 0
+    used = sum(len(r) for r in runs)
+    if used < 0.6 * len(measures):
+        return None, 0
+
+    offsets = [_refine(r) + BIAS for r in runs]
+    starts = sorted(s * scale for s, _ in events)
+    segments = [(float("-inf"), offsets[0])]
+    for i in range(len(runs) - 1):
+        # The change happens somewhere between the last slice of this run and the first
+        # of the next one: put it in the longest pause between subtitle lines there.
+        lo = runs[i][-1]["t"] + length - offsets[i]
+        hi = runs[i + 1][0]["t"] - offsets[i + 1]
+        lo, hi = min(lo, hi), max(lo, hi)
+        best, cut = -1.0, (lo + hi) / 2
+        for a, b in zip(starts, starts[1:]):
+            if lo <= (a + b) / 2 <= hi and b - a > best:
+                best, cut = b - a, (a + b) / 2
+        segments.append((cut, offsets[i + 1]))
+    return segments, used
+
+
 def estimate(windows, events, search=90.0):
     """`windows`: list of (start time in the video, speech barcode)."""
     # Passages sans parole, ou « tout parole » (musique, bruit) : inutilisables.
@@ -142,6 +197,20 @@ def estimate(windows, events, search=90.0):
 
     ratio = n_group / usable
     if n_group < 3 or ratio < 0.6:
+        # Case C: try a correction piece by piece, at every frame-rate ratio.
+        length = max(len(s) for _, s in windows) * FRAME
+        best = None
+        for _, _, c_name, c_scale, c_measures, _ in candidates:
+            segments, used = _piecewise(c_measures, events, c_scale, length)
+            if segments and (best is None or used > best[0]):
+                best = (used, c_name, c_scale, segments, len(c_measures))
+        if best:
+            used, c_name, c_scale, segments, n = best
+            return Result("C", scale=c_scale, ratio_name=c_name, segments=segments,
+                          offset=round(segments[0][1], 3), usable=n, agreeing=used,
+                          confidence=round(used / n * 0.8, 2), windows=detail,
+                          message=f"Different release: re-timed in {len(segments)} parts "
+                                  f"({', '.join(f'{o:+.2f} s' for _, o in segments)}).")
         return Result("C", usable=usable, agreeing=n_group, windows=detail,
                       confidence=round(ratio, 2),
                       message="The slices don't agree on a single offset: the subtitle was "

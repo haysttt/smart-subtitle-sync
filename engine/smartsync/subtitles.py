@@ -36,6 +36,22 @@ def apply(subs, scale, offset):
     return fixed
 
 
+def apply_result(subs, res):
+    """Corrected copy for an alignment result: one offset, or one per part (case C)."""
+    if not res.segments:
+        return apply(subs, res.scale, res.offset)
+    fixed = copy.deepcopy(subs)
+    for line in fixed:
+        t = line.start / 1000 * res.scale
+        offset = res.segments[0][1]
+        for start, off in res.segments:
+            if t >= start:
+                offset = off
+        line.start = max(0, int(round((t + offset) * 1000)))
+        line.end = max(line.start + 1, int(round((line.end / 1000 * res.scale + offset) * 1000)))
+    return fixed
+
+
 # ----------------------------------------------------------------- SDH / hearing-impaired
 
 import re  # noqa: E402

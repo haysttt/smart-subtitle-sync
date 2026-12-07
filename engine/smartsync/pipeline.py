@@ -7,16 +7,18 @@ import urllib.request
 from . import align, media, speech
 
 WINDOW_FRACTIONS = [0.06, 0.20, 0.34, 0.48, 0.62, 0.76, 0.90]
+# Extra slices, in between, when the subtitle comes from another release (case C).
+EXTRA_FRACTIONS = [0.02, 0.11, 0.15, 0.27, 0.41, 0.55, 0.69, 0.83, 0.97]
 WINDOW_LENGTH = 45.0
 STREMIO_SERVER = "http://127.0.0.1:11470"
 VIDEO_EXT = (".mkv", ".mp4", ".avi", ".m4v", ".mov", ".webm", ".ts")
 
 
-def listen(media_url, duration=None, log=print):
+def listen(media_url, duration=None, log=print, fractions=None):
     """Reads the slices and returns [(time, speech barcode), ...]."""
     if duration is None:
         duration, _ = media.probe(media_url)
-    starts = [round(duration * f, 1) for f in WINDOW_FRACTIONS]
+    starts = [round(duration * f, 1) for f in (fractions or WINDOW_FRACTIONS)]
     t0 = time.time()
     raw = media.read_windows(media_url, starts, WINDOW_LENGTH)
     log(f"  {len(raw)} slices of {WINDOW_LENGTH:.0f} s read in {time.time() - t0:.1f} s")

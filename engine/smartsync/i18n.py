@@ -67,6 +67,17 @@ STRINGS = {
         "en": "frame rate {ratio} fixed, {offset:+.2f} s", "fr": "cadence {ratio} corrigée, {offset:+.2f} s",
         "es": "velocidad {ratio} corregida, {offset:+.2f} s", "de": "Bildrate {ratio} korrigiert, {offset:+.2f} s",
         "it": "frame rate {ratio} corretto, {offset:+.2f} s", "pt": "taxa {ratio} corrigida, {offset:+.2f} s"},
+    "label_parts": {
+        "en": "re-timed in {n} parts (different release)", "fr": "recalé en {n} parties (autre version)",
+        "es": "resincronizado en {n} partes (otra versión)", "de": "in {n} Teilen synchronisiert (andere Version)",
+        "it": "risincronizzato in {n} parti (altra versione)", "pt": "ressincronizado em {n} partes (outra versão)"},
+    "label_reselect": {
+        "en": "{label} — re-select the Smart Sync track in Stremio to load it",
+        "fr": "{label} — re-sélectionne la piste Smart Sync dans Stremio pour la charger",
+        "es": "{label} — vuelve a elegir la pista Smart Sync en Stremio para cargarla",
+        "de": "{label} — wähle die Smart-Sync-Spur in Stremio erneut, um sie zu laden",
+        "it": "{label} — riseleziona la traccia Smart Sync in Stremio per caricarla",
+        "pt": "{label} — volta a escolher a faixa Smart Sync no Stremio para a carregar"},
     "sub_none": {
         "en": "Smart Sync: no subtitle ({status}).", "fr": "Smart Sync : pas de sous-titre ({status}).",
         "es": "Smart Sync: sin subtítulos ({status}).", "de": "Smart Sync: kein Untertitel ({status}).",

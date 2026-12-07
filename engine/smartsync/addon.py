@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import __version__, align, i18n, pipeline, subtitles
+from . import __version__, align, i18n, media, pipeline, subtitles
 from .i18n import Text, t
 
 PORT = 47810
@@ -146,6 +146,7 @@ class Job:
         self.results = {}    # language → {"srt": text, "label": ..., "result": ...}
         self.base = {}       # language → (original, re-timed) for preview and fine-tuning
         self.manual_ms = {}  # language → manual offset added by the user
+        self.served_early = set()  # languages Stremio downloaded before the analysis finished
         self.status = Text("status_starting")
         self.started = time.time()
 
@@ -237,6 +238,46 @@ class Job:
 
         # 2. Re-time every candidate, keep the best.
         self.status = Text("status_syncing")
+        best = self._pick(parsed, windows)
+
+        # Subtitles from another release (case C) need more slices to find where they differ.
+        missing = [lang for lang in parsed if parsed[lang] and lang not in best]
+        if missing and listened.get("stream"):
+            log(f"[{self.media_id}] no clean match for {', '.join(missing)}: listening to 9 more slices…")
+            try:
+                windows = windows + pipeline.listen(listened["stream"], listened.get("duration"),
+                                                    fractions=pipeline.EXTRA_FRACTIONS,
+                                                    log=lambda m: log(f"[{self.media_id}] {m.strip()}"))
+                windows.sort(key=lambda w: w[0])
+                best.update(self._pick({lang: parsed[lang] for lang in missing}, windows))
+            except Exception as e:
+                log(f"[{self.media_id}] extra listening failed: {e}")
+
+        for lang in parsed:
+            if lang in best:
+                sub_id, subs, res = best[lang]
+                fixed = subtitles.apply_result(subs, res)
+                if res.kind == "C":
+                    label = Text("label_parts", n=len(res.segments))
+                else:
+                    label = {"A": Text("label_offset", offset=res.offset),
+                             "B": Text("label_fps", ratio=res.ratio_name, offset=res.offset),
+                             "synced": Text("label_synced")}[res.kind]
+                if lang in self.served_early:
+                    label = Text("label_reselect", label=label)
+                self.base[lang] = (subs, fixed)
+                self.results[lang] = {"srt": fixed.to_string("srt"), "label": label, "result": res}
+                self._save(lang, sub_id, fixed, res)
+                log(f"[{self.media_id}] ✅ {lang}: candidate {sub_id} kept, {res.kind} ({res.message}) "
+                    f"confidence {res.confidence:.0%}, ready after {time.time() - self.started:.0f} s")
+            elif lang in self.results:
+                self.results[lang]["label"] = Text("label_no_match")
+                log(f"[{self.media_id}] ⚠️ {lang}: no candidate could be re-timed, sending the first one as-is")
+        self.status = Text("status_done")
+
+    def _pick(self, parsed, windows):
+        """Best re-timed candidate per language: {lang: (sub_id, subs, result)}."""
+        chosen = {}
         for lang, lst in parsed.items():
             best = None
             for sub_id, subs, sdh in lst:
@@ -247,29 +288,17 @@ class Job:
                     continue
                 log(f"[{self.media_id}] candidate {sub_id} (sound descriptions {sdh:.0%}) → {res.kind} "
                     f"({res.message}) confidence {res.confidence:.0%}")
-                if res.kind not in ("A", "B", "synced"):
+                if not res.fixed:
                     continue
-                score = (sdh <= 0.1, res.confidence, res.kind == "synced")
+                # Prefer: normal subtitles, a single offset over a piecewise fix, then confidence.
+                score = (sdh <= 0.1, res.kind != "C", res.confidence, res.kind == "synced")
                 if best is None or score > best[0]:
                     best = (score, sub_id, subs, res)
                 if res.kind == "synced" and res.confidence >= 0.9:
                     break  # can't do better
             if best:
-                _, sub_id, subs, res = best
-                fixed = subtitles.apply(subs, res.scale, res.offset)
-                label = {"A": Text("label_offset", offset=res.offset),
-                         "B": Text("label_fps", ratio=res.ratio_name, offset=res.offset),
-                         "synced": Text("label_synced")}[res.kind]
-                self.base[lang] = (subs, fixed)
-                self.results[lang] = {"srt": fixed.to_string("srt"), "label": label, "result": res}
-                self._save(lang, sub_id, fixed, res)
-                log(f"[{self.media_id}] ✅ {lang}: candidate {sub_id} kept, {res.kind} {res.offset:+.2f} s, "
-                    f"confidence {res.confidence:.0%}, ready after {time.time() - self.started:.0f} s")
-            elif lang in self.results:
-                self.results[lang]["label"] = Text("label_no_match")
-                log(f"[{self.media_id}] ⚠️ {lang}: no candidate could be re-timed (different release?), "
-                    "sending the first one as-is")
-        self.status = Text("status_done")
+                chosen[lang] = best[1:]
+        return chosen
 
     def set_manual(self, lang, ms):
         if lang not in self.base:
@@ -285,7 +314,7 @@ class Job:
         if not self.done.is_set():
             return False
         self.done.clear()
-        self.results, self.base, self.manual_ms = {}, {}, {}
+        self.results, self.base, self.manual_ms, self.served_early = {}, {}, {}, set()
         self.status, self.started = Text("status_starting"), time.time()
         threading.Thread(target=self.run, daemon=True).start()
         return True
@@ -297,7 +326,8 @@ class Job:
         for lang, entry in self.results.items():
             res = entry["result"]
             track = {"label": str(entry["label"]), "manual_ms": self.manual_ms.get(lang, 0),
-                     "kind": res.kind if res else None, "offset": res.offset if res else 0,
+                     "kind": res.kind if res else None, "fixed": bool(res and res.fixed),
+                     "offset": res.offset if res else 0,
                      "ratio": res.ratio_name if res else None,
                      "confidence": res.confidence if res else 0, "preview": []}
             if lang in self.base:
@@ -321,7 +351,9 @@ class Job:
                 out["error"] = Text("status_no_file")
                 return
             t0 = time.time()
-            out["windows"] = pipeline.listen(stream, log=lambda m: log(f"[{self.media_id}] {m.strip()}"))
+            out["stream"] = stream
+            out["duration"], _ = media.probe(stream)
+            out["windows"] = pipeline.listen(stream, out["duration"], log=lambda m: log(f"[{self.media_id}] {m.strip()}"))
             log(f"[{self.media_id}] listening done in {time.time() - t0:.1f} s")
         except Exception as e:
             log(f"[{self.media_id}] listening failed: {e}")
@@ -480,6 +512,8 @@ class Handler(BaseHTTPRequestHandler):
             log(f"Track requested for an unknown analysis ({token}): Smart Sync restarted?")
             return self.send(200, srt_message(t("sub_restarted")), "application/x-subrip; charset=utf-8")
         job.done.wait(timeout=settings()["wait_seconds"])
+        if not job.done.is_set():
+            job.served_early.add(lang)  # the final version will need a re-select
         entry = job.results.get(lang)
         srt = entry["srt"] if entry else srt_message(t("sub_none", status=job.status))
         log(f"[{job.media_id}] Stremio received the {lang} track ({entry['label'] if entry else 'empty'})")

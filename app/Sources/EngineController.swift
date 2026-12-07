@@ -15,6 +15,7 @@ struct Track: Decodable {
     let label: String
     let manual_ms: Int
     let kind: String?
+    let fixed: Bool?
     let offset: Double
     let ratio: String?
     let confidence: Double

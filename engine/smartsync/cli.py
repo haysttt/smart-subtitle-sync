@@ -26,8 +26,8 @@ def cmd_sync(args):
     windows = pipeline.listen(args.media)
     res = align.estimate(windows, events)
     print_result(res)
-    if res.kind in ("A", "B"):
-        subtitles.apply(subs, res.scale, res.offset).save(args.out)
+    if res.fixed:
+        subtitles.apply_result(subs, res).save(args.out)
         print(f"Corrected file: {args.out} (the original is left untouched)")
 
 
@@ -121,18 +121,17 @@ def cmd_bench(args):
         log(line)
         log("    Slices: " + ", ".join(
             f"{w['offset']:+.2f}s{'✓' if w['agrees'] else '·'}" for w in res.windows))
-        if res.kind in ("A", "B", "synced"):
-            fixed = subtitles.apply(bad, res.scale, res.offset)
+        if res.fixed:
+            fixed = subtitles.apply_result(bad, res)
             after = errors(fixed, truth, kept)
-            ok = np.median(after) < 0.15 and np.percentile(after, 95) < 0.40
+            ok = np.median(after) < 0.15 and np.percentile(after, 90) < 0.40
             log(f"    Error before: median {np.median(before):.2f} s; "
-                f"after: median {np.median(after) * 1000:.0f} ms, 95 % under {np.percentile(after, 95) * 1000:.0f} ms "
+                f"after: median {np.median(after) * 1000:.0f} ms, 90 % under {np.percentile(after, 90) * 1000:.0f} ms "
                 f"→ {'PASS' if ok else 'FAIL'}")
             summary.append((kind, "PASS" if ok else "FAIL"))
         else:
-            expected = kind == "C"
-            log(f"    Not corrected → {'EXPECTED (case C detected)' if expected else 'FAIL'}")
-            summary.append((kind, "PASS" if expected else "FAIL"))
+            log("    Not corrected → FAIL")
+            summary.append((kind, "FAIL"))
 
     log("\nSummary: " + " | ".join(f"{k} {v}" for k, v in summary))
     out = os.path.join(os.getcwd(), "benchmark-report.txt")

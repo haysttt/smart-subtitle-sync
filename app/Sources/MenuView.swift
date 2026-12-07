@@ -181,6 +181,7 @@ struct MenuView: View {
             case "synced": return (L("Already in sync"), "checkmark.seal.fill", .green)
             case "A": return (L("Offset fixed"), "checkmark.circle.fill", .green)
             case "B": return (L("Frame rate fixed"), "checkmark.circle.fill", .green)
+            case "C" where t.fixed == true: return (L("Different release fixed"), "checkmark.circle.fill", .green)
             default: return (L("Not re-timed"), "exclamationmark.triangle.fill", .orange)
             }
         }()
@@ -321,6 +322,7 @@ struct MenuView: View {
         switch i.kind {
         case "synced": return L("already in sync")
         case "B": return String(format: "%+.1f s · ", i.offset_s) + L("frame rate")
+        case "C": return L("different release")
         default: return String(format: "%+.1f s", i.offset_s)
         }
     }

@@ -26,7 +26,7 @@ Smart Subtitle Sync does it for you. Start an episode: it listens to a few short
 | **Constant offset** | Every line shows up 3 s late | ✅ |
 | **Progressive drift** | In sync at the start, a minute off at the end (25 fps vs 23.976 fps release) | ✅ |
 | **Offset + drift** | Both at once | ✅ |
-| **Wrong release** | Subtitle made for a cut with extra or missing scenes | ⚠️ Detected, not fixed yet |
+| **Different release** | Subtitle made for a cut with extra or missing scenes | ✅ Re-timed piece by piece (most cases) |
 
 - **Runs on your computer.** No account, no API key, nothing uploaded.
 - **Works in the background.** It wakes up when Stremio opens and goes to sleep when you close it.
@@ -113,7 +113,8 @@ Reading the audio took 0.5 s and the analysis 0.3 s. The 0.12 s residual bias is
 |---|---|
 | No Smart Sync track | Check that Smart Sync is running (its icon is there) and the add-on is installed in Stremio, then restart the episode. |
 | The track says *"Smart Sync restarted"* | Restart the episode. |
-| *"Not re-timed"* | No subtitle matches your release (different cut). The original subtitle is shown. |
+| *"Not re-timed"* | No subtitle could be matched to your release. The original subtitle is shown. |
+| *"…re-select the Smart Sync track"* | The episode took a while to load, so Stremio got a first version before the analysis ended. Pick another track then Smart Sync again to load the re-timed one. |
 | *"Video not found in Stremio's streaming server"* | Direct HTTP / debrid links don't go through Stremio's streaming server and can't be analysed yet. |
 | Anything else | Open the log folder from the Smart Sync menu and attach `log.txt` to an [issue](../../issues). |
 
@@ -130,7 +131,7 @@ Smart Sync only talks to Stremio's streaming server on your own computer and to 
 - [x] Windows and macOS apps that start with Stremio
 - [x] Interface in 6 languages
 - [x] One-click updates from the app
-- [ ] Wrong-release subtitles (piecewise alignment)
+- [x] Subtitles from another release (piecewise alignment)
 - [ ] Direct HTTP / debrid streams
 - [ ] Intel Macs, signed installers
 
