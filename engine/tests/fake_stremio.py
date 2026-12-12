@@ -1,5 +1,5 @@
 """Fake Stremio streaming server (port 11470) + fake OpenSubtitles (port 11471) for tests."""
-import json, os, re, sys
+import json, os, re, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
 
@@ -12,6 +12,7 @@ class Stremio(BaseHTTPRequestHandler):
         if self.path == "/stats.json":
             body = json.dumps({"abc": {"infoHash": "abc", "files": [{"name": os.path.basename(FILM), "length": SIZE}]}}).encode()
             self.send_response(200); self.send_header("Content-Length", len(body)); self.end_headers(); self.wfile.write(body); return
+        time.sleep(float(os.environ.get("FAKE_DELAY", "0")))  # simulate a torrent that just started
         rng = self.headers.get("Range")
         start, end = 0, SIZE - 1
         if rng:

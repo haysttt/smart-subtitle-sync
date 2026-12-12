@@ -67,6 +67,20 @@ STRINGS = {
         "en": "frame rate {ratio} fixed, {offset:+.2f} s", "fr": "cadence {ratio} corrigée, {offset:+.2f} s",
         "es": "velocidad {ratio} corregida, {offset:+.2f} s", "de": "Bildrate {ratio} korrigiert, {offset:+.2f} s",
         "it": "frame rate {ratio} corretto, {offset:+.2f} s", "pt": "taxa {ratio} corrigida, {offset:+.2f} s"},
+    "label_prior": {
+        "en": "shifted by {offset:+.2f} s like the previous episode (checking…)",
+        "fr": "décalé de {offset:+.2f} s comme l'épisode précédent (vérification…)",
+        "es": "desplazado {offset:+.2f} s como el episodio anterior (comprobando…)",
+        "de": "um {offset:+.2f} s verschoben wie die vorige Episode (wird geprüft…)",
+        "it": "spostato di {offset:+.2f} s come l'episodio precedente (verifica…)",
+        "pt": "deslocado {offset:+.2f} s como o episódio anterior (a verificar…)"},
+    "label_quick": {
+        "en": "shifted by {offset:+.2f} s (first estimate, refining…)",
+        "fr": "décalé de {offset:+.2f} s (première estimation, affinage…)",
+        "es": "desplazado {offset:+.2f} s (primera estimación, afinando…)",
+        "de": "um {offset:+.2f} s verschoben (erste Schätzung, wird verfeinert…)",
+        "it": "spostato di {offset:+.2f} s (prima stima, in affinamento…)",
+        "pt": "deslocado {offset:+.2f} s (primeira estimativa, a afinar…)"},
     "label_parts": {
         "en": "re-timed in {n} parts (different release)", "fr": "recalé en {n} parties (autre version)",
         "es": "resincronizado en {n} partes (otra versión)", "de": "in {n} Teilen synchronisiert (andere Version)",

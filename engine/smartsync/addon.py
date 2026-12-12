@@ -147,6 +147,8 @@ class Job:
         self.base = {}       # language → (original, re-timed) for preview and fine-tuning
         self.manual_ms = {}  # language → manual offset added by the user
         self.served_early = set()  # languages Stremio downloaded before the analysis finished
+        self.served = {}           # language → offset applied in the version Stremio got (None = raw)
+        self.parsed = None         # candidates, once downloaded (used by the quick estimate)
         self.status = Text("status_starting")
         self.started = time.time()
 
@@ -217,12 +219,27 @@ class Job:
             if cfg.get("remove_sdh", True):
                 parsed[lang].sort(key=lambda c: c[2] > 0.1)  # stable: keeps OpenSubtitles' order otherwise
 
-        # Immediate fallback: the first candidate.
+        # Immediate fallback: the first candidate, already shifted like the previous episode
+        # when it comes from the same release and the same batch of subtitles.
         for lang, lst in parsed.items():
-            if lst:
+            if not lst:
+                continue
+            prior = previous_episode_offset(self.media_id, self.extra.get("filename"), lang,
+                                            [c[0] for c in lst])
+            if prior:
+                offset, sub_id = prior
+                first = next(c[1] for c in lst if c[0] == sub_id)
+                shifted = subtitles.apply(first, 1.0, offset)
+                self.base[lang] = (first, shifted)
+                self.results[lang] = {"srt": shifted.to_string("srt"), "applied": offset,
+                                      "label": Text("label_prior", offset=offset), "result": None}
+                log(f"[{self.media_id}] {lang}: provisional offset {offset:+.2f} s from the previous episode")
+            else:
                 first = lst[0][1]
                 self.base[lang] = (first, first)
-                self.results[lang] = {"srt": first.to_string("srt"), "label": Text("label_pending"), "result": None}
+                self.results[lang] = {"srt": first.to_string("srt"), "applied": None,
+                                      "label": Text("label_pending"), "result": None}
+        self.parsed = parsed
         log(f"[{self.media_id}] subtitles ready after {time.time() - self.started:.1f} s, listening…")
 
         self.status = Text("status_listening")
@@ -263,10 +280,13 @@ class Job:
                     label = {"A": Text("label_offset", offset=res.offset),
                              "B": Text("label_fps", ratio=res.ratio_name, offset=res.offset),
                              "synced": Text("label_synced")}[res.kind]
-                if lang in self.served_early:
+                got = self.served.get(lang, "never")
+                if lang in self.served_early and not (
+                        res.kind in ("A", "synced") and got not in (None, "never") and abs(got - res.offset) < 0.25):
                     label = Text("label_reselect", label=label)
                 self.base[lang] = (subs, fixed)
-                self.results[lang] = {"srt": fixed.to_string("srt"), "label": label, "result": res}
+                self.results[lang] = {"srt": fixed.to_string("srt"), "label": label, "result": res,
+                                      "applied": res.offset if res.kind in ("A", "synced") else None}
                 self._save(lang, sub_id, fixed, res)
                 log(f"[{self.media_id}] ✅ {lang}: candidate {sub_id} kept, {res.kind} ({res.message}) "
                     f"confidence {res.confidence:.0%}, ready after {time.time() - self.started:.0f} s")
@@ -287,7 +307,8 @@ class Job:
                     log(f"[{self.media_id}] candidate {sub_id} failed: {e}")
                     continue
                 log(f"[{self.media_id}] candidate {sub_id} (sound descriptions {sdh:.0%}) → {res.kind} "
-                    f"({res.message}) confidence {res.confidence:.0%}")
+                    f"({res.message}) confidence {res.confidence:.0%} | slices: "
+                    + ", ".join(f"{w['t']:.0f}s:{w['offset']:+.2f}{'✓' if w['agrees'] else '·'}" for w in res.windows))
                 if not res.fixed:
                     continue
                 # Prefer: normal subtitles, a single offset over a piecewise fix, then confidence.
@@ -315,6 +336,7 @@ class Job:
             return False
         self.done.clear()
         self.results, self.base, self.manual_ms, self.served_early = {}, {}, {}, set()
+        self.served, self.parsed = {}, None
         self.status, self.started = Text("status_starting"), time.time()
         threading.Thread(target=self.run, daemon=True).start()
         return True
@@ -353,11 +375,34 @@ class Job:
             t0 = time.time()
             out["stream"] = stream
             out["duration"], _ = media.probe(stream)
-            out["windows"] = pipeline.listen(stream, out["duration"], log=lambda m: log(f"[{self.media_id}] {m.strip()}"))
+            out["windows"] = pipeline.listen(stream, out["duration"], on_progress=self._quick, log=lambda m: log(f"[{self.media_id}] {m.strip()}"))
             log(f"[{self.media_id}] listening done in {time.time() - t0:.1f} s")
         except Exception as e:
             log(f"[{self.media_id}] listening failed: {e}")
             out["error"] = Text("status_listen_failed")
+
+    def _quick(self, windows):
+        """While slices arrive: as soon as 3 slices agree on one offset for a candidate,
+        serve that version right away (the full analysis confirms or improves it later)."""
+        if self.done.is_set() or not self.parsed or len(windows) < 3:
+            return
+        for lang, lst in self.parsed.items():
+            entry = self.results.get(lang)
+            if not lst or entry is None or entry.get("quick"):
+                continue
+            for sub_id, subs, sdh in lst[:3]:
+                try:
+                    res = align.estimate(windows, subtitles.dialogue_events(subs))
+                except Exception:
+                    continue
+                if res.kind in ("A", "synced") and res.agreeing >= 3 and res.agreeing == res.usable:
+                    fixed = subtitles.apply(subs, 1.0, res.offset)
+                    self.base[lang] = (subs, fixed)
+                    self.results[lang] = {"srt": fixed.to_string("srt"), "applied": res.offset, "quick": True,
+                                          "label": Text("label_quick", offset=res.offset), "result": None}
+                    log(f"[{self.media_id}] {lang}: quick result from {len(windows)} slices: "
+                        f"{res.offset:+.2f} s (candidate {sub_id}), after {time.time() - self.started:.0f} s")
+                    break
 
     def _find_stream(self):
         try:
@@ -382,10 +427,43 @@ class Job:
         with open(HISTORY_PATH, "a", encoding="utf-8") as f:
             f.write(json.dumps({
                 "date": datetime.now().isoformat(timespec="seconds"), "media": self.media_id,
-                "file": self.extra.get("filename"), "language": lang, "subtitle": sub_id,
+                "file": self.extra.get("filename"), "release": release_tag(self.extra.get("filename")),
+                "language": lang, "subtitle": sub_id,
                 "kind": res.kind, "offset_s": res.offset, "ratio": res.ratio_name,
                 "confidence": res.confidence,
             }, ensure_ascii=False) + "\n")
+
+
+def release_tag(filename):
+    """The release part of a file name, e.g. "1080p AMZN WEB-DL x265 t3nzin" from
+    "Show - S01E05 - Title (1080p AMZN WEB-DL x265 t3nzin).mkv". Same tag = same release."""
+    import re
+    groups = re.findall(r"[\(\[]([^()\[\]]{6,})[\)\]]", filename or "")
+    return groups[-1].strip().lower() if groups else ""
+
+
+def previous_episode_offset(media_id, filename, lang, sub_ids):
+    """Offset found for an earlier episode of the same series, same release, with a subtitle
+    from the same batch (OpenSubtitles ids close to each other). Returns (offset, sub_id) or None."""
+    series, tag = media_id.split(":")[0], release_tag(filename)
+    if ":" not in media_id or not tag:
+        return None
+    try:
+        with open(HISTORY_PATH, encoding="utf-8") as f:
+            history = [json.loads(line) for line in f if line.strip()]
+    except (FileNotFoundError, ValueError):
+        return None
+    for h in reversed(history):
+        if (h.get("media", "").split(":")[0] == series and h.get("media") != media_id
+                and h.get("language") == lang and h.get("kind") in ("A", "synced")
+                and release_tag(h.get("file")) == tag):
+            for sub_id in sub_ids:
+                try:
+                    if abs(int(sub_id) - int(h.get("subtitle"))) <= 50:
+                        return h.get("offset_s", 0.0), sub_id
+                except (TypeError, ValueError):
+                    continue
+    return None
 
 
 def get_job(kind, media_id, extra):
@@ -512,9 +590,10 @@ class Handler(BaseHTTPRequestHandler):
             log(f"Track requested for an unknown analysis ({token}): Smart Sync restarted?")
             return self.send(200, srt_message(t("sub_restarted")), "application/x-subrip; charset=utf-8")
         job.done.wait(timeout=settings()["wait_seconds"])
-        if not job.done.is_set():
-            job.served_early.add(lang)  # the final version will need a re-select
         entry = job.results.get(lang)
+        if not job.done.is_set():
+            job.served_early.add(lang)  # the final version may need a re-select
+            job.served[lang] = entry.get("applied") if entry else None
         srt = entry["srt"] if entry else srt_message(t("sub_none", status=job.status))
         log(f"[{job.media_id}] Stremio received the {lang} track ({entry['label'] if entry else 'empty'})")
         self.send(200, srt, "application/x-subrip; charset=utf-8")

@@ -10,7 +10,7 @@ import os
 import shutil
 import sys
 import subprocess
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
 
@@ -63,11 +63,21 @@ def read_audio(media, start, length):
     return np.frombuffer(proc.stdout, dtype=np.int16)
 
 
-def read_windows(media, starts, length, parallel=3):
-    """Reads several slices in parallel. Returns [(start, samples), ...]."""
-    with ThreadPoolExecutor(max_workers=parallel) as pool:
-        results = list(pool.map(lambda s: read_audio(media, s, length), starts))
-    return list(zip(starts, results))
+def read_windows(media, starts, length, parallel=None, on_window=None):
+    """Reads several slices in parallel. Returns [(start, samples), ...] in time order.
+    `on_window(start, samples)` is called as each slice arrives (fastest first)."""
+    results = {}
+    with ThreadPoolExecutor(max_workers=parallel or len(starts) or 1) as pool:
+        futures = {pool.submit(read_audio, media, s, length): s for s in starts}
+        for fut in as_completed(futures):
+            start = futures[fut]
+            try:
+                results[start] = fut.result()
+            except Exception:
+                results[start] = np.zeros(0, dtype=np.int16)
+            if on_window:
+                on_window(start, results[start])
+    return [(s, results[s]) for s in starts]
 
 
 def extract_subtitle(media, stream_index, out_path):

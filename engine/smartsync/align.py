@@ -24,7 +24,8 @@ FPS_RATIOS = {
     "24 → 25": 24 / 25,
 }
 
-AGREE = 0.30       # two slices "agree" if their offsets differ by less than 300 ms
+AGREE = 0.50       # two slices "agree" if their offsets differ by less than 500 ms
+                   # (real subtitles are timed by hand: ±0.3 s between slices is normal)
 # Constant bias of the method, measured on the benchmark (synthetic film: −0.10 s;
 # real episode: −0.12 s): the raw estimate places lines slightly too early.
 BIAS = 0.12
@@ -103,13 +104,14 @@ def _consensus(measures):
     return best_group
 
 
-def _refine(group):
-    """Refines the offset to 10 ms by adding up the curves of the agreeing slices."""
+def _refine(group, span=0.5):
+    """Refines the offset to 10 ms by adding up the curves of the agreeing slices
+    (searched within `span` seconds of their median)."""
     center = float(np.median([m["offset"] for m in group]))
     total = {}
     for m in group:
         offsets, scores = m["curve"]
-        keep = np.abs(offsets - center) <= 0.5
+        keep = np.abs(offsets - center) <= span
         curve = (scores[keep] - scores.mean()) / (scores.std() or 1.0)
         for k, value in zip(np.round(offsets[keep] / FRAME).astype(int), curve):
             total[int(k)] = total.get(int(k), 0.0) + float(value)
@@ -129,8 +131,9 @@ def _runs(measures):
     runs = [r for r in runs if len(r) >= 2 or r[0]["sharpness"] >= 1.0]
     merged = []
     for r in runs:  # neighbours that agree again once the noise is gone
+        # Releases differ by whole scenes (seconds); parts closer than 1.5 s are the same part.
         if merged and abs(np.median([x["offset"] for x in r])
-                          - np.median([x["offset"] for x in merged[-1]])) < AGREE:
+                          - np.median([x["offset"] for x in merged[-1]])) < 1.5:
             merged[-1].extend(r)
         else:
             merged.append(r)
@@ -148,7 +151,7 @@ def _piecewise(measures, events, scale, length):
     if used < 0.6 * len(measures):
         return None, 0
 
-    offsets = [_refine(r) + BIAS for r in runs]
+    offsets = [_refine(r, span=1.6) + BIAS for r in runs]
     starts = sorted(s * scale for s, _ in events)
     segments = [(float("-inf"), offsets[0])]
     for i in range(len(runs) - 1):
