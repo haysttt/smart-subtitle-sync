@@ -104,6 +104,15 @@ def _consensus(measures):
     return best_group
 
 
+def _rival_groups(measures, group):
+    """Slices outside the main group that agree with each other (within 1.5 s): a sign that
+    part of the video really has another offset (case C). Slices that agree with nobody are
+    just noise (music, effects, a scene without subtitles) and say nothing about the release."""
+    good = [m for m in measures if m["sharpness"] >= MIN_SHARPNESS and m not in group]
+    return [m for m in good
+            if any(x is not m and abs(x["offset"] - m["offset"]) < 1.5 for x in good)]
+
+
 def _refine(group, span=0.5):
     """Refines the offset to 10 ms by adding up the curves of the agreeing slices
     (searched within `span` seconds of their median)."""
@@ -199,7 +208,9 @@ def estimate(windows, events, search=90.0):
                       message="Too few subtitle lines over the slices read.")
 
     ratio = n_group / usable
-    if n_group < 3 or ratio < 0.6:
+    # Case C only when other slices agree on another offset; scattered noise doesn't count.
+    rivals = _rival_groups(measures, group)
+    if n_group < 3 or (ratio < 0.6 and len(rivals) >= 2) or len(rivals) >= n_group:
         # Case C: try a correction piece by piece, at every frame-rate ratio.
         length = max(len(s) for _, s in windows) * FRAME
         best = None
@@ -221,7 +232,8 @@ def estimate(windows, events, search=90.0):
 
     offset = _refine(group) + BIAS
     sharp = np.mean([m["sharpness"] for m in group])
-    confidence = round(float(ratio * min(1.0, 0.5 + sharp)), 2)
+    clean = n_group / max(1, n_group + len(rivals))  # noise slices don't lower confidence much
+    confidence = round(float(min(1.0, 0.5 * ratio + 0.5 * clean) * min(1.0, 0.5 + sharp)), 2)
 
     if scale == 1.0 and abs(offset) < 0.15:
         kind, msg = "synced", "Already in sync (< 150 ms)."

@@ -291,8 +291,11 @@ class Job:
                 log(f"[{self.media_id}] ✅ {lang}: candidate {sub_id} kept, {res.kind} ({res.message}) "
                     f"confidence {res.confidence:.0%}, ready after {time.time() - self.started:.0f} s")
             elif lang in self.results:
-                self.results[lang]["label"] = Text("label_no_match")
-                log(f"[{self.media_id}] ⚠️ {lang}: no candidate could be re-timed, sending the first one as-is")
+                kept = self.results[lang].get("applied")
+                if kept is None:
+                    self.results[lang]["label"] = Text("label_no_match")
+                log(f"[{self.media_id}] ⚠️ {lang}: no candidate could be re-timed, "
+                    + ("sending the first one as-is" if kept is None else f"keeping {kept:+.2f} s"))
         self.status = Text("status_done")
 
     def _pick(self, parsed, windows):
@@ -395,7 +398,7 @@ class Job:
                     res = align.estimate(windows, subtitles.dialogue_events(subs))
                 except Exception:
                     continue
-                if res.kind in ("A", "synced") and res.agreeing >= 3 and res.agreeing == res.usable:
+                if res.kind in ("A", "synced") and res.agreeing >= 3:
                     fixed = subtitles.apply(subs, 1.0, res.offset)
                     self.base[lang] = (subs, fixed)
                     self.results[lang] = {"srt": fixed.to_string("srt"), "applied": res.offset, "quick": True,
